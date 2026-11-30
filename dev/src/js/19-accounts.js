@@ -8,9 +8,11 @@ const SB_URL=globalThis.PALISADE_RELAY?.supabaseUrl||'https://puvjfhwxigxjpsvdwr
 const TURNSTILE_KEY='';   // Cloudflare Turnstile site key (public) once the robot check is switched on
 const AUTH_SCOPE=SB_URL==='https://puvjfhwxigxjpsvdwrwf.supabase.co'?'':':'+new URL(SB_URL).hostname;
 const AUTH_KEY='palisade.auth.v1'+AUTH_SCOPE,GUEST_KEY='palisade.auth.guest'+AUTH_SCOPE,CLAIM_KEY='palisade.claims.v1'+AUTH_SCOPE;
+const SIGNIN_KEY=AUTH_KEY+'.needsSignIn';
 const SITE_URL=location.origin+location.pathname;
 const cloudOn=location.hostname==='lopoke89-ops.github.io'||/[?&]cloud=1\b/.test(location.search);
 const acct={s:null,name:null,state:cloudOn?'wait':'off',msg:'',recovery:false,busy:false,t:0};
+acct.needsSignIn=!!readJSON(SIGNIN_KEY).v;
 {const a=readJSON(AUTH_KEY);if(a.v&&a.v.access_token&&a.v.refresh_token)acct.s=a.v}
 const isGuest=()=>!!(acct.s&&acct.s.user&&acct.s.user.is_anonymous);
 const myUid=()=>acct.s&&acct.s.user?acct.s.user.id:acct.s?jwtSub(acct.s.access_token):null;
@@ -21,6 +23,7 @@ function setSession(d){
   if(!d||!d.access_token){acct.s=null;try{localStorage.removeItem(AUTH_KEY)}catch(e){}return}
   const keepUser=acct.s&&acct.s.user&&acct.s.user.id===jwtSub(d.access_token)?acct.s.user:null;
   acct.s={access_token:d.access_token,refresh_token:d.refresh_token,expires_at:d.expires_at||Math.floor(Date.now()/1000)+(d.expires_in||3600),user:d.user||keepUser};
+  acct.needsSignIn=false;try{localStorage.removeItem(SIGNIN_KEY)}catch(e){}
   try{localStorage.setItem(AUTH_KEY,JSON.stringify(acct.s))}catch(e){}
 }
 async function sbFetch(path,{method='GET',body,auth=true,timeout=9000,headers,keepalive=false}={}){
@@ -51,7 +54,7 @@ function freshToken(){
   return refreshing||(refreshing=(async()=>{
     const r=await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:acct.s.refresh_token},auth:false});
     refreshing=null;if(r.ok&&r.j&&r.j.access_token){setSession(r.j);return true}
-    if(r.status===400||r.status===401||r.status===403)await endSession('Your sign-in ended. Sign in again to get your locker back.');
+    if(r.status===400||r.status===401||r.status===403)recoverSession();
     return false})());
 }
 async function rpc(fn,args){
@@ -102,10 +105,23 @@ async function syncLocker(){
   takeLocker(j);return r;
 }
 async function loadProfile(){
-  const uid=myUid();if(!uid||!await freshToken())return;
-  const u=await sbFetch('/auth/v1/user');if(u.ok&&u.j&&u.j.id){acct.s.user=u.j;setSession(acct.s)}
+  if(!myUid()||!await freshToken())return false;
+  let u=await sbFetch('/auth/v1/user');
+  if((u.status===401||u.status===403)&&acct.s){
+    acct.s.expires_at=0;
+    if(!await freshToken())return false;
+    u=await sbFetch('/auth/v1/user');
+  }
+  if(!u.ok||!u.j?.id){
+    if(u.status===401||u.status===403)recoverSession();
+    else acct.msg=sbErr(u,'Could not verify your account. Try again.');
+    return false;
+  }
+  if(!acct.s||u.j.id!==myUid())return false;
+  acct.s.user=u.j;setSession(acct.s);const uid=u.j.id;
   const r=await sbFetch('/rest/v1/profiles?select=username&id=eq.'+encodeURIComponent(uid));
   if(r.ok&&Array.isArray(r.j)&&r.j[0])acct.name=r.j[0].username||null;
+  return true;
 }
 
 // ---- v0.9.2: your skill tree as it travels to the host (accounts only; the host checks it with the server)
@@ -158,9 +174,13 @@ async function acctBoot(){
 async function boot1(){
   readAuthHash();
   acct.state='wait';renderAcct();
+  if(!acct.s&&acct.needsSignIn){acct.state='down';acct.msg='Your sign-in ended. Sign in below to get your saved locker back.';return}
   if(!acct.s){const g=readJSON(GUEST_KEY);if(g.v&&g.v.refresh_token){setSession({...g.v,expires_at:1});try{localStorage.removeItem(GUEST_KEY)}catch(e){}}}
   if(!acct.s){const r=await makeGuest();if(!r.ok){acct.state='down';if(r.status)acct.msg=sbErr(r);renderAcct();return}}
-  const[r]=await Promise.all([syncLocker(),loadProfile()]);
+  // Verify the actual Auth user before sending rewards or creating a locker. A JWT can
+  // still be unexpired after its user has disappeared, including after a restore.
+  if(!await loadProfile()){acct.state='down';renderAcct();return}
+  const r=await syncLocker();
   if(!acct.s){acct.state='down';renderAcct();return}      // the saved sign-in had ended
   if(!r.ok){acct.state='down';acct.msg=r.status?sbErr(r):'';renderAcct();return}
   acct.state=isGuest()?'guest':'full';acct.t=Date.now();renderAcct();
@@ -189,6 +209,17 @@ function readAuthHash(){
 }
 // switching from a guest to a full account keeps the guest's sign-in, so signing out returns to it
 function keepGuest(newUid){if(isGuest()&&acct.s.user.id!==newUid)try{localStorage.setItem(GUEST_KEY,JSON.stringify(acct.s))}catch(e){}}
+function recoverSession(){
+  const uid=myUid();
+  // Keep the device's save and queued rewards, plus a separate copy before any future
+  // sign-in loads a different locker. Never copy credentials into the recovery save.
+  try{localStorage.setItem(AUTH_KEY+'.recovery.'+uid,JSON.stringify({uid,at:Date.now(),locker,claims}));
+    localStorage.setItem(SIGNIN_KEY,JSON.stringify({required:true}));
+    const g=readJSON(GUEST_KEY).v;if(g&&(g.user?.id||jwtSub(g.access_token||''))===uid)localStorage.removeItem(GUEST_KEY);
+  }catch(e){}
+  setSession(null);acct.name=null;acct.recovery=false;acct.needsSignIn=true;acct.state='down';
+  acct.msg='Your sign-in ended. Sign in below to get your saved locker back. Your local save is kept on this device.';
+}
 async function endSession(msg){
   setSession(null);acct.name=null;acct.recovery=false;acct.state='down';if(msg)acct.msg=msg;
   locker=normLocker(null);saveLocker();claims=[];saveClaims();
@@ -213,7 +244,7 @@ function renderAcct(){
   $('aLede').textContent=
     st==='off'?'This preview uses a local profile. Open the live site to sign in and sync your account.':
     st==='wait'?'Connecting to your account…':
-    st==='down'?(acct.s?'Can\'t reach the account server right now. You can still play: finished runs are sent when you\'re back online, and opening cases waits for a connection.':'No account yet. Your locker is saved in this browser, and it moves into your account once one is made.'):
+    st==='down'?(acct.needsSignIn?'Sign in again to reconnect your saved account. Your local save is kept on this device.':acct.s?'Can\'t reach the account server right now. You can still play: finished runs are sent when you\'re back online, and opening cases waits for a connection.':'No account yet. Your locker is saved in this browser, and it moves into your account once one is made.'):
     g?'You\'re playing as a guest. Your locker is backed up online, but only this browser can get back into it. Add an email to keep it on any device, or sign in to an account you already have.':
     `Signed in${acct.name?' as '+acct.name:''}${u&&u.email?' · '+u.email:''}. Your locker is saved to your account and follows you to any device you sign in on.`;
   $('aStatus').textContent=acct.msg||'';

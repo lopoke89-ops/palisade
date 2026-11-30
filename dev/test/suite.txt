@@ -12,6 +12,7 @@
 
 
 # Combat
+account_recovery       locker net
 solo                   combat smoke
 rewards_lobby_shotgun  combat
 v087                   combat
