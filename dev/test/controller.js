@@ -159,6 +159,42 @@ const FAKE = (id) => {
     await x1.touchscreen.tap(960, 700); s = await S(x1); out.xbox.tapAfterPad = s; assert.equal(s.touch, false, 'a tap never brings the touch sticks on Xbox');
     await x1.close(); await ctx.close();
   }
+  // 3c. Newer Edge on Xbox may not say "Xbox" at all. A Windows browser whose main pointer is coarse is still a
+  // console (no touch sticks, the hint, low-memory mode); a computer with no touch points never takes a cursor tap for a
+  // finger; and Settings > CONTROLS overrides the guess either way (saved, applied when the game reopens).
+  {
+    const WUA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0';
+    const coarse = () => { const mm = matchMedia.bind(window); window.matchMedia = q => /pointer/.test(q) ? { matches: /coarse/.test(q), media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false } } : mm(q) };
+    const info = x => x.evaluate(() => ({ touch: __pal.touchMode, desk: document.body.classList.contains('desk'), note: !document.getElementById('xboxNote').hidden, dev: document.getElementById('devInfo').textContent }));
+    const go = async (ctxOpts, inits) => { const c = await b.newContext(ctxOpts), x = await c.newPage(); x.on('pageerror', e => errors.push(e.message)); for (const [f, a] of inits) await x.addInitScript(f, a);
+      await x.goto(`http://localhost:${PORT}/debug.html?peerhost=127.0.0.1&peerport=9000&peerpath=/&debug=1`); await ready(x); return [c, x] };
+    const setCtl = v => { try { const c = JSON.parse(localStorage.getItem('palisade.cfg.v1') || '{}'); c.controls = v; localStorage.setItem('palisade.cfg.v1', JSON.stringify(c)) } catch (e) {} };
+    // Windows UA without "Xbox", coarse pointer, no touch points: treated as a console
+    const curTap = x => x.evaluate(() => document.getElementById('game').dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', clientX: 300, clientY: 300, bubbles: true, isPrimary: true, pointerId: 7 })));
+    let [c, x] = await go({ viewport: { width: 1920, height: 1080 }, userAgent: WUA }, [[coarse]]);
+    out.console = await info(x); assert.equal(out.console.touch, false, 'a Windows console without "Xbox" in its UA starts without touch');
+    assert.equal(out.console.note, true, 'it gets the Xbox hint'); assert.ok(/console/.test(out.console.dev) && /low-memory/.test(out.console.dev), 'Settings names the device and the low-memory mode');
+    await curTap(x); assert.equal((await info(x)).touch, false, 'a cursor tap on a console never brings the sticks'); await c.close();
+    // a Windows tablet (coarse pointer, touch points) is not a console: it keeps its touch controls
+    [c, x] = await go({ viewport: { width: 1280, height: 800 }, userAgent: WUA, hasTouch: true }, [[coarse]]);
+    out.tablet = await info(x); assert.equal(out.tablet.touch, true, 'a Windows tablet starts with touch'); assert.equal(out.tablet.note, false, 'and no Xbox hint'); await c.close();
+    // a plain desktop with no touch points: a "touch" pointer is a cursor, not a finger
+    [c, x] = await go({ viewport: { width: 1440, height: 900 }, userAgent: WUA }, []);
+    await curTap(x);
+    out.noFinger = await info(x); assert.equal(out.noFinger.touch, false, 'no touch points: no touch mode'); assert.equal(out.noFinger.note, false, 'a desktop gets no Xbox hint'); await c.close();
+    // a phone set to NO TOUCH, and a touch laptop set to TOUCH
+    [c, x] = await go({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36' }, [[setCtl, 'pad']]);
+    out.phonePad = await info(x); assert.equal(out.phonePad.touch, false, 'NO TOUCH keeps the sticks off on a phone');
+    await x.touchscreen.tap(200, 400); assert.equal((await info(x)).touch, false, 'even after a finger'); await c.close();
+    [c, x] = await go({ viewport: { width: 1440, height: 900 }, userAgent: WUA, hasTouch: true }, [[setCtl, 'touch']]);
+    out.lapTouch = await info(x); assert.equal(out.lapTouch.touch, true, 'TOUCH turns the sticks on from the start'); await c.close();
+    // the setting saves and reloads from the menu
+    [c, x] = await go({ viewport: { width: 1440, height: 900 }, userAgent: WUA }, []);
+    await x.evaluate(() => __pal.showPage('settings')); await Promise.all([x.waitForEvent('load'), x.click('#ctlSeg [data-ctl="pad"]')]); await ready(x);
+    out.saved = await x.evaluate(() => ({ controls: __pal.cfg.controls, sel: document.querySelector('#ctlSeg .sel').dataset.ctl }));
+    assert.deepEqual(out.saved, { controls: 'pad', sel: 'pad' }, 'NO TOUCH is saved and shown after the reload'); await c.close();
+  }
+
   // a desktop never shows the Xbox line
   { const d = await open({ width: 1280, height: 720 }, false, null, true); out.deskNote = await d.evaluate(() => !document.getElementById('xboxNote').hidden); assert.equal(out.deskNote, false, 'no Xbox note off Xbox'); await d.close() }
 

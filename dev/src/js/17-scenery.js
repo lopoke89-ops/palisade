@@ -134,7 +134,7 @@ function paintCache(c,fn){
 // v0.9.7 big maps (more than 24 tiles a side): the scenery is painted in square chunks of world space, each at full
 // sharpness, only where the camera is; least-recently-used chunks are dropped past a budget. Painting a chunk skips
 // every tile outside it (PAINT_RECT), so a chunk costs about its own tiles, not the whole map.
-const CHUNK=DESK?512:384;   // phones: smaller chunks at up to 1.5x sharpness keep the chunk memory near 30 MB
+const CHUNK=BIGMEM?512:384;   // phones: smaller chunks at up to 1.5x sharpness keep the chunk memory near 30 MB
 // keep the visible chunks, the prefetch ring round them and a few spare (a smaller budget repaints the ring forever)
 const chunkKeep=()=>(Math.ceil(W/CHUNK)+3)*(Math.ceil(H/CHUNK)+3)+4;
 let PAINT_RECT=null;
@@ -151,7 +151,7 @@ function forTiles(lo,hi,R,f){
   if(!R){for(let j=lo;j<hi;j++)for(let i=lo;i<hi;i++)f(i,j);return}
   for(let sm=Math.max(2*lo,R.s0);sm<=Math.min(2*hi-2,R.s1);sm++)for(let d=R.d0;d<=R.d1;d++){if((sm+d)&1)continue;const i=(sm+d)/2,j=(sm-d)/2;if(i<lo||j<lo||i>=hi||j>=hi)continue;f(i,j)}
 }
-function chunkLayer(opaque,paint){return{chunked:true,opaque,paint,s:Math.min(DPR,DESK?2:1.5),map:new Map(),stamp:0,painted:0}}
+function chunkLayer(opaque,paint){return{chunked:true,opaque,paint,s:Math.min(DPR,BIGMEM?2:1.5),map:new Map(),stamp:0,painted:0}}
 function chunkPaint(L,cx,cy){
   const cv2=document.createElement('canvas'),px=Math.ceil(CHUNK*L.s);cv2.width=cv2.height=px;const ctx=cv2.getContext('2d',{alpha:!L.opaque});
   if(L.opaque){ctx.fillStyle='#10140e';ctx.fillRect(0,0,px,px)}ctx.setTransform(L.s,0,0,L.s,0,0);
@@ -173,7 +173,7 @@ function drawChunks(L,budget=99){
 function makeCaches(){
   if(N>24){genForest();caches={chunked:true,back:chunkLayer(true,paintBack),front:chunkLayer(false,paintFront),key:cacheKey()};return}
   const minX=-(N+2*BAND)*TW2-40*u,maxX=(N+2*BAND)*TW2+40*u,minY=-2*BAND*TH2-120*u,maxY=(2*N+2*BAND)*TH2+20*u;
-  const budget=DESK?2.4e7:7.4e6;let sc=DPR;if((maxX-minX)*(maxY-minY)*sc*sc>budget)sc=Math.sqrt(budget/((maxX-minX)*(maxY-minY)));
+  const budget=BIGMEM?2.4e7:7.4e6;let sc=DPR;if((maxX-minX)*(maxY-minY)*sc*sc>budget)sc=Math.sqrt(budget/((maxX-minX)*(maxY-minY)));
   const x0=Math.floor(minX*sc)/sc,y0=Math.floor(minY*sc)/sc,pw=Math.ceil((maxX-x0)*sc),ph=Math.ceil((maxY-y0)*sc);
   const mk=opaque=>{const cv2=document.createElement('canvas');cv2.width=pw;cv2.height=ph;const c={cv:cv2,s:sc,w:pw/sc,h:ph/sc,minX:x0,minY:y0};
     if(opaque){const x=cv2.getContext('2d',{alpha:false});x.fillStyle='#10140e';x.fillRect(0,0,pw,ph)}return c};

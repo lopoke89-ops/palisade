@@ -1,10 +1,24 @@
 /* ================= view ================= */
 let W=0,H=0,DPR=1,TW2=32,TH2=16,WH=26,u=1,camX=0,camY=0,camSX=0,camSY=0,shake=0;
 // desktop gets full-resolution scenery caches (sharper, and they blit 1:1); phones keep the smaller budget
-// Edge on an Xbox drives a cursor with the controller and can say its pointer is coarse; it's a TV, not a phone
-const XBOX=/xbox/i.test(navigator.userAgent||'');
-try{if(XBOX&&'gamepadInputEmulation'in navigator)navigator.gamepadInputEmulation='gamepad'}catch(e){}   // older Edge on Xbox: hand the controller to the game, not the cursor
-const DESK=XBOX||!matchMedia('(pointer: coarse)').matches;
+// which device this is, from what the browser says about itself, not from the pointer alone.
+// Edge on an Xbox drives a cursor with the controller and says its pointer is coarse; it's a TV, not a phone. Older
+// builds put "Xbox" in the user agent; newer ones can look like plain Windows, so a Windows browser whose main pointer
+// is coarse and that has no touch points counts as a console too (Windows tablets and touch laptops report touch
+// points). Settings > CONTROLS overrides all of it (read here, before cfg, because it's fixed for the session).
+const UA=navigator.userAgent||'',MQ=q=>{try{return matchMedia(q).matches}catch(e){return false}};
+const MOBILE=/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||!!(navigator.userAgentData&&navigator.userAgentData.mobile);
+const CONTROLS=(()=>{try{const c=JSON.parse(localStorage.getItem('palisade.cfg.v1')||'{}').controls;return['touch','pad'].includes(c)?c:'auto'}catch(e){return'auto'}})();
+const CONSOLE=/xbox/i.test(UA)||(!MOBILE&&/Windows/i.test(UA)&&MQ('(pointer: coarse)')&&!(navigator.maxTouchPoints>0));
+const XBOX=CONTROLS==='pad'||CONTROLS==='auto'&&CONSOLE;   // no touch controls at all: a finger or a cursor tap never brings them
+const PLATFORM=/xbox/i.test(UA)?'Xbox':CONSOLE?'console (Windows, controller cursor)':MOBILE?'phone or tablet':MQ('(pointer: coarse)')?'touch screen':'desktop';
+try{if(CONSOLE&&'gamepadInputEmulation'in navigator)navigator.gamepadInputEmulation='gamepad'}catch(e){}   // older Edge on Xbox: hand the controller to the game, not the cursor
+const DESK=XBOX||!MQ('(pointer: coarse)');
+// consoles keep the phone memory budgets (Edge on Xbox closes a page that goes over its limit: SBOX_FATAL_MEMORY_EXCEEDED)
+// NO TOUCH in Settings is the way out for a console this can't recognise, so it takes the lighter budgets too
+const LOWMEM=CONSOLE||CONTROLS==='pad',BIGMEM=DESK&&!LOWMEM;
+// a "touch" pointer on a computer with no touch points is a cursor (Edge on Xbox in browsing mode), not a finger
+const NOFINGER=XBOX||CONTROLS!=='touch'&&!MOBILE&&!(navigator.maxTouchPoints>0);
 const snapPx=v=>Math.round(v*DPR)/DPR;
 const LQ=1;   // full size: a half-size lighting layer costs more to stretch back up than it saves
 // iPhone home-screen apps with a see-through status bar report a window that is short by about the
