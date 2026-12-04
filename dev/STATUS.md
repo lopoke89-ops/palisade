@@ -1,17 +1,85 @@
 # PALISADE project status
 
-## Pending server work: THE UNDERSTRIP migration (not applied)
+## December 3: Xbox recognised without "Xbox" in the user agent, no touch, less memory ([PR #41](https://github.com/lopoke89-ops/palisade/pull/41))
 
-`dev/supabase/migrations/20261104200000_v012_understrip.sql` closes the October 10 audit's `import_local_save` hole and adds
-THE UNDERSTRIP's case, items, claims and rooms. **Not applied: Big U holds it and will apply it himself.** Everything needed to
-apply, verify and roll it back (including a decision on when the import fix goes live) is in
-[`supabase/PENDING_DEPLOY_v012_understrip.md`](supabase/PENDING_DEPLOY_v012_understrip.md). The mode itself is on branch
-`claude/nifty-lamport-jdl74i` (M0-M5 built; not merged). Everything still open: [`plans/understrip/OPEN_ITEMS.md`](plans/understrip/OPEN_ITEMS.md).
+On a Series S, Edge closed the page (`SBOX_FATAL_MEMORY_EXCEEDED`) and still showed the touch sticks, so its user agent
+probably lacks "Xbox". `02-view.js` now counts as a console a user agent with "Xbox", or Windows with a coarse pointer and
+no touch points; a "touch" pointer on a device with no touch points is a cursor, not a finger. Settings > CONTROLLER >
+CONTROLS (AUTO / NO TOUCH / TOUCH) overrides it, and a THIS DEVICE line shows what the game detected. Consoles (and NO
+TOUCH) use the phone-sized scenery and lobby canvases and decode music at 24 kHz mono. Faked-Xbox bench
+(`bench/xbox/xbox_mem.js`): peak browser memory 594 to 437 MB at 1x, 930 to 547 MB at 2x; menu music 168 to 42 MB.
+`controller.js` section 3c. Not yet tried on a real Xbox.
 
-## v0.12.0: THE UNDERSTRIP (built November 4; not released)
+## December 3: repo housekeeping after the UNDERSTRIP releases (no game change)
 
-**Not live.** Built on branch `claude/nifty-lamport-jdl74i` from `main` at v0.11.1 (`f13c745`); merging to `main`, which
-publishes the site, waits for Big U's go. Protocol **`yard-31`**.
+- **The server is up to date with the repo.** The live migration history (project `puvjfhwxigxjpsvdwrwf`) ends at
+  `v0123_understrip_scaling_rewards`, and every live migration has its source in `dev/supabase/migrations/`.
+- **The deploy note's checks, run again today on the live database (read-only):** all ten pass (the case row, 30 items in
+  five tiers, claims, the `import_local_save` fix, the opener, `open_cases_v012` for signed-in players only, rooms,
+  lobbies). The rollback copies are still in schema `backup_20261104` (`case_types`, `cosmetics`, `functions`,
+  `constraints`).
+- **`dev/supabase/schema.sql`** regenerated with `dev/supabase/refresh-restore.py`: the restore now replays the four
+  migrations it was missing (`casino_relay_lobby_codes`, `casino_slim_wallet`, `v012_understrip`,
+  `v0123_understrip_scaling_rewards`), so a restore ends with the fixed `import_local_save`.
+- **`dev/catalog/cosmetics/server-catalog.json`** refreshed from the live `cosmetics` table: 404 items (was 368 from
+  October 3). The 36 new ones are the 30 UNDERSTRIP CASE items and 6 from v0.9.7-v0.10 (City Black Out and the casino).
+  No existing item changed. The full catalogue capture (`dev/catalog/capture-cosmetics.js`) has not been re-run yet.
+- **`dev/supabase/PENDING_DEPLOY_v012_understrip.md`** marked applied; `dev/plans/understrip/OPEN_ITEMS.md` sections 1-3
+  marked done; the README's published release line now says v0.12.5.
+- **Still open:** the test-account checks at the end of the deploy note (a claim, an open, an import on a test locker).
+  They need a test account, which Claude may not create.
+
+## November 30: signed-in players whose session can't be renewed keep their saves (`03e1297`)
+
+`19-accounts.js`: when a saved sign-in can't be refreshed (400/401/403), the game no longer ends the session and starts a
+new guest. It remembers that the player needs to sign in again (`palisade.auth.v1.needsSignIn`), keeps the device's saves,
+and shows "Your sign-in ended. Sign in below to get your saved locker back." On start it checks the account with
+`/auth/v1/user` before any reward claim or locker sync, because a token can still be unexpired after its user is gone
+(for example after a restore). Test: `dev/test/account_recovery.js` (in `suite.txt`).
+
+## November 17: Edge on Xbox plays with a controller, not touch ([PR #40](https://github.com/lopoke89-ops/palisade/pull/40))
+
+Edge on Xbox reports a coarse pointer, so the game took it for a phone. An `XBOX` flag from the user agent (`02-view.js`)
+now keeps the desktop layout, asks Edge for gamepad input (`navigator.gamepadInputEmulation`) and never turns touch mode
+on (`08-input.js`, `08b-pad.js`, `22-loop-menus.js`). The PLAY page and Settings show "ON XBOX: hold MENU..." until the
+game sees a controller. `controller.js` section 3b tests it with a faked Xbox user agent. Not yet tried on a real Xbox.
+
+## v0.12.5: tougher bosses, the Visitor calls in help (live November 11, [PR #39](https://github.com/lopoke89-ops/palisade/pull/39))
+
+Boss base hp 2,370 / 8,000 / 25,000 / 50,000. The Visitor summons a seeded double-strength boss at two thirds of its hp,
+and the finale is always the Visitor. Client only.
+
+## v0.12.4: each boss 50% tougher than the last (live November 4, [PR #38](https://github.com/lopoke89-ops/palisade/pull/38))
+
+Base 2,370 / 3,556 / 5,333 / 8,000, times 1.25, times the difficulty (0.8 / 1 / 1.2), +35% per extra player. Client only.
+
+## v0.12.3: UNDERSTRIP rewards scale with depth (live November 4, [PR #37](https://github.com/lopoke89-ops/palisade/pull/37))
+
+Regions pay 1 / 3 / 6 cases and skill points and 2 / 6 / 12 shards; a win adds 10 cases (20 cases for a full run).
+Server: migration `20261104230000_v0123_understrip_scaling_rewards.sql`, applied live November 4 after the backup
+migration `backup_before_v0123_understrip_rewards` (the old `claim_match_reward` is in `backup_20261104.functions`).
+Client mirror: `US_PAY` / `US_WINPAY` in `18-cosmetics.js`.
+
+## v0.12.2: big maps don't draw raiders off the screen (live November 4, [PR #36](https://github.com/lopoke89-ops/palisade/pull/36))
+
+Maps wider than 24 tiles skip off-screen raiders (bosses are always drawn). 96 of 96 test frames pixel-identical; drawing
+CPU down 27-40%.
+
+## v0.12.1: UNDERSTRIP playtest pass (live November 4, [PR #35](https://github.com/lopoke89-ops/palisade/pull/35))
+
+Light 10% wider, each darkness step lighter, region 1 graffiti, AMMO BOX at merchants and AMMO PACK raider drops (15%).
+
+## Server: THE UNDERSTRIP migration (applied November 4)
+
+`dev/supabase/migrations/20261104200000_v012_understrip.sql` was applied to the live database on November 4 at Big U's
+request, after the backup migration `backup_before_v012_understrip` (schema `backup_20261104`). All ten checks in
+[`supabase/PENDING_DEPLOY_v012_understrip.md`](supabase/PENDING_DEPLOY_v012_understrip.md) passed. It closed the October 10
+audit's `import_local_save` hole and added THE UNDERSTRIP's case, items, claims and rooms.
+
+## v0.12.0: THE UNDERSTRIP (live November 4, [PR #34](https://github.com/lopoke89-ops/palisade/pull/34))
+
+Built on branch `claude/nifty-lamport-jdl74i` from `main` at v0.11.1 (`f13c745`) and merged to `main` as `600bf32` on
+November 4. Protocol **`yard-31`**.
 
 A co-op dungeon crawl under the Strip, from the [work order](plans/understrip-work-order.md) (decisions D1-D17, milestones
 M0-M5; reports in `evidence/2026-11-04-understrip-m0` to `-m5`):
@@ -28,8 +96,8 @@ M0-M5; reports in `evidence/2026-11-04-understrip-m0` to `-m5`):
 - **Compatibility:** `yard-31` only adds fields. A `yard-30` copy (an old tab, the desktop game) is refused only by an
   UNDERSTRIP room and plays every other mode with a `yard-31` host; the casino relay is still told `yard-30`.
 - **Server:** needs `supabase/migrations/20261104200000_v012_understrip.sql` for accounts to earn and open the case (until
-  then their UNDERSTRIP results wait in the claim queue). It also carries the `import_local_save` security fix. **Not
-  applied**: see the pending section above.
+  then their UNDERSTRIP results wait in the claim queue). It also carries the `import_local_save` security fix. Applied
+  November 4: see the server section above.
 - **Tests:** suite 117 of 120 (the three casino relay tests fail on `main` too), ten four-player runs of the whole descent
   10 of 10, new tests `understrip_roomkit`, `understrip_gen`, `understrip_run`, `understrip_network`, `understrip_loot`,
   `understrip_m2`, `understrip_m3`, `understrip_squad`, `understrip_server`, `understrip_case`, `understrip_m4`. Release
