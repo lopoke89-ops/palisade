@@ -102,6 +102,9 @@ function applyCfg(){
   $('sHap').checked=cfg.haptics;$('sFps').checked=cfg.fps;$('fpsLab').hidden=!cfg.fps;$('sTips').checked=cfg.tips!==false;
   if(!['auto','30','60'].includes(cfg.fpsMode))cfg.fpsMode='auto';
   {const z=Math.round((cfg.zoom||1)*100);$('sZoom').value=z;$('sZoomV').textContent=z+'%';$('zoomSet').style.display=DESK?'':'none';setZoom(cfg.zoom||1)}   // v0.9.7.1
+  if(!['auto','pad','touch'].includes(cfg.controls))cfg.controls='auto';
+  for(const b of document.querySelectorAll('#ctlSeg [data-ctl]')){const on=b.dataset.ctl===cfg.controls;b.classList.toggle('sel',on);b.setAttribute('aria-checked',String(on))}   // Xbox fix
+  {const d=$('devInfo');if(d)d.textContent='THIS DEVICE: '+PLATFORM+' · touch points '+(navigator.maxTouchPoints|0)+' · pointer '+(MQ('(pointer: coarse)')?'coarse':'fine')+' · controls '+(XBOX?'no touch':touchMode?'touch':'mouse or controller')+(LOWMEM?' · low-memory mode':'')+' · '+UA}
   for(const b of document.querySelectorAll('#msgSeg [data-msgt]')){const on=+b.dataset.msgt===(cfg.msgTime||1);b.classList.toggle('sel',on);b.setAttribute('aria-checked',String(on))}   // v0.9.7.1
   for(const b of document.querySelectorAll('#usBrightSeg [data-usb]')){const on=+b.dataset.usb===(cfg.usBright|0);b.classList.toggle('sel',on);b.setAttribute('aria-checked',String(on))}   // THE UNDERSTRIP
   for(const b of document.querySelectorAll('#fpsSeg [data-fpsm]')){const on=b.dataset.fpsm===cfg.fpsMode;b.classList.toggle('sel',on);b.setAttribute('aria-checked',String(on))}
@@ -117,6 +120,7 @@ $('sZoom').addEventListener('input',e=>{cfg.zoom=e.target.value/100;applyCfg();s
 // the mouse wheel zooms in a game (desktops), inside the same range as the slider
 cv.addEventListener('wheel',e=>{if(!DESK||!running()||demo||overlayOpen())return;e.preventDefault();cfg.zoom=Math.round(clamp((cfg.zoom||1)+(e.deltaY<0?.05:-.05),ZOOM_MIN,ZOOM_MAX)*100)/100;applyCfg();saveCfg()},{passive:false});
 for(const b of document.querySelectorAll('#msgSeg [data-msgt]'))b.addEventListener('click',()=>{cfg.msgTime=+b.dataset.msgt;applyCfg();saveCfg()});
+for(const b of document.querySelectorAll('#ctlSeg [data-ctl]'))b.addEventListener('click',()=>{if(cfg.controls===b.dataset.ctl)return;cfg.controls=b.dataset.ctl;applyCfg();saveCfg();if(demo||!running())location.reload()});   // fixed per session, so the menu reloads to apply it
 for(const b of document.querySelectorAll('#usBrightSeg [data-usb]'))b.addEventListener('click',()=>{cfg.usBright=clamp(+b.dataset.usb|0,0,3);applyCfg();saveCfg()});
 $('toast').addEventListener('click',()=>{if(toastCur){toastT=0;toastTick(0)}});   // tap the message to dismiss it
 for(const b of document.querySelectorAll('#fpsSeg [data-fpsm]'))b.addEventListener('click',()=>{cfg.fpsMode=b.dataset.fpsm;FPS_AUTO.drop=false;applyCfg();saveCfg()});

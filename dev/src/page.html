@@ -330,6 +330,10 @@
         <div class="setCard"><h3>FEEL</h3>
           <label class="tog"><input type="checkbox" id="sHap"><span>Vibration and controller rumble on hits and blasts</span></label></div>
         <div class="setCard" id="padSet"><h3>CONTROLLER</h3>
+          <div class="set"><span>CONTROLS</span></div>
+          <div class="seg" id="ctlSeg" role="radiogroup" aria-label="Controls"><button data-ctl="auto" type="button" role="radio">AUTO</button><button data-ctl="pad" type="button" role="radio">NO TOUCH</button><button data-ctl="touch" type="button" role="radio">TOUCH</button></div>
+          <p class="lede sm" id="ctlNote">Auto picks from your device. NO TOUCH never shows the on-screen sticks and uses less memory (consoles, TVs). Changes apply when the game reopens.</p>
+          <p class="lede sm" id="devInfo"></p>
           <p class="lede sm" id="padStatus">No controller found. Plug one in or pair it, then press any button on it.</p>
           <div class="padMap" id="padMap"></div>
           <button class="ghost" id="padReset" type="button">RESET BUTTONS</button></div>

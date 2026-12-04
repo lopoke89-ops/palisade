@@ -48,14 +48,19 @@ function musicRoute(){
 function musicWant(){const r=musicRoute();if(!(cfg.music>0&&!document.hidden&&r))return null;
   return r.k!=='casino'?r.k:mus.cur&&MUSIC[mus.cur].list&&mus.token===r.token?mus.cur:casinoUp()}
 const musicKeep=k=>{const w=musicWant();return k===w||!!w&&MUSIC[w].list&&k===cas.up};
+// consoles decode music at 24 kHz and keep it in mono, a quarter of the memory (the menu track is ~170 MB at
+// 48 kHz stereo; Edge on Xbox closes the page past its memory limit). Everywhere else is unchanged.
+function musDecoder(){if(!LOWMEM)return AC;if(musDecoder.c===undefined)try{musDecoder.c=new OfflineAudioContext(2,1,24000)}catch(e){musDecoder.c=null}return musDecoder.c||AC}
+function musMono(b){if(b.numberOfChannels<2)return b;try{const m=new AudioBuffer({length:b.length,numberOfChannels:1,sampleRate:b.sampleRate}),o=m.getChannelData(0),l=b.getChannelData(0),r=b.getChannelData(1);
+  for(let i=0;i<o.length;i++)o[i]=(l[i]+r[i])*.5;return m}catch(e){return b}}
 function musicLoad(k){
   if(mus.bufs[k]||mus.loading[k]||performance.now()-(mus.failAt[k]||-1e9)<30000||!AC)return;
   const ctl=new AbortController();mus.loading[k]=ctl;
   const A=document.createElement('audio'),can=u=>/\.m4a/.test(u)?A.canPlayType('audio/mp4; codecs="mp4a.40.2"'):A.canPlayType('audio/ogg; codecs="opus"');
   const list=MUSIC[k].src.filter(u=>can(u)),get=u=>fetch(u,{signal:ctl.signal}).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
-    .then(a=>{if(ctl.signal.aborted||!musicKeep(k))throw 0;return new Promise((ok,no)=>{const q=AC.decodeAudioData(a,ok,no);if(q&&q.catch)q.catch(no)})});
+    .then(a=>{if(ctl.signal.aborted||!musicKeep(k))throw 0;const D=musDecoder();return new Promise((ok,no)=>{const q=D.decodeAudioData(a,ok,no);if(q&&q.catch)q.catch(no)})});
   list.reduce((pr,u)=>pr.catch(()=>{if(ctl.signal.aborted)throw 0;return get(u)}),Promise.reject())
-    .then(b=>{delete mus.loading[k];if(musicKeep(k))mus.bufs[k]=b},()=>{delete mus.loading[k];if(!ctl.signal.aborted)mus.failAt[k]=performance.now()});
+    .then(b=>{delete mus.loading[k];if(musicKeep(k))mus.bufs[k]=LOWMEM?musMono(b):b},()=>{delete mus.loading[k];if(!ctl.signal.aborted)mus.failAt[k]=performance.now()});
 }
 function musicStart(k,token,xf){
   const b=mus.bufs[k],s=AC.createBufferSource(),g=AC.createGain(),len=Math.min(b.duration,MUSIC[k].len);let t=AC.currentTime;
