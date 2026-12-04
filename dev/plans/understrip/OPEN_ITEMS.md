@@ -4,7 +4,11 @@ As of November 4, 2026. Everything below is on branch `claude/nifty-lamport-jdl7
 the [work order](../understrip-work-order.md)) and **not merged**. The reports are in
 `dev/evidence/2026-11-04-understrip-m0` to `-m5`.
 
-## 1. For Big U: the Supabase migration (owner: Big U)
+> **Update, December 3, 2026:** sections 1-3 are done. The migration (and v0.12.3's) went live on November 4, PR #34 was
+> merged as `600bf32` the same day, and the housekeeping in section 3 was done on December 3 (the full catalogue capture
+> excepted). What's left of them: the test-account checks in the deploy note, and the full catalogue capture.
+
+## 1. For Big U: the Supabase migration (owner: Big U) (done November 4)
 **`dev/supabase/migrations/20261104200000_v012_understrip.sql` is not applied to the live database.** Big U applies it
 (or hands it to someone he chooses) and decides when. Everything needed is in
 [`dev/supabase/PENDING_DEPLOY_v012_understrip.md`](../../supabase/PENDING_DEPLOY_v012_understrip.md): what each part
@@ -29,12 +33,12 @@ applying it in one transaction, the housekeeping afterwards, and the rollback.
   - Friend invitations to an UNDERSTRIP room are refused by the server as an unknown mode.
   - Players without an account are unaffected.
 
-## 2. For Big U: the merge to `main` (publishes the site)
+## 2. For Big U: the merge to `main` (publishes the site) (done November 4)
 The pull request from `claude/nifty-lamport-jdl74i` to `main` is open and **not merged**. Merging publishes v0.12.0 on
 GitHub Pages; the built `index.html` and `sw.js` are already on the branch ("Site build v0.12.0"). `main` hasn't moved since
 the branch was made, so it merges without conflicts. See section 1 for what works with the merge alone.
 
-## 3. After the migration (housekeeping, in the deploy note)
+## 3. After the migration (housekeeping, in the deploy note) (done December 3, except the full capture)
 - Refresh `dev/supabase/schema.sql` from live (it still shows the old `import_local_save`).
 - Refresh `dev/catalog/cosmetics/server-catalog.json` from live and run the full catalogue capture
   (`dev/catalog/capture-cosmetics.js`). Today the full run stops at `skin:nightshift` because that snapshot is from

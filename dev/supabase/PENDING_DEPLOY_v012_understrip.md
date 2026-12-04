@@ -1,7 +1,13 @@
 # Pending deploy: `20261104200000_v012_understrip.sql` (THE UNDERSTRIP, v0.12)
 
-**Status (November 4, 2026): NOT APPLIED to the live database.** **Owner: Big U** (the director), who applies it
-himself (or hands it to whoever he chooses) and decides when. Nothing in this repo touches the live database by itself.
+**Status: APPLIED to the live database on November 4, 2026**, at Big U's request, all items at once (option (a) below),
+after the backup migration `backup_before_v012_understrip` (schema `backup_20261104`: `case_types`, `cosmetics`,
+`functions` with the four replaced definitions, `constraints` with the old lobby check). Recorded in the migration
+history as `v012_understrip`. All ten checks under "After applying: verify" passed then, and again on December 3, 2026.
+The later `20261104230000_v0123_understrip_scaling_rewards.sql` (v0.12.3) was applied the same day the same way.
+Housekeeping done December 3 (see [`../STATUS.md`](../STATUS.md)). **Still open:** the test-account checks under
+"verify" (they need a test account). The rest of this note is kept as the record of how it was applied and how to roll
+it back.
 The full list of what's still open for THE UNDERSTRIP is [`../plans/understrip/OPEN_ITEMS.md`](../plans/understrip/OPEN_ITEMS.md).
 
 - Migration: [`migrations/20261104200000_v012_understrip.sql`](migrations/20261104200000_v012_understrip.sql)
@@ -9,7 +15,7 @@ The full list of what's still open for THE UNDERSTRIP is [`../plans/understrip/O
 - Why it exists: the work order, section 9.4 ([`../plans/understrip-work-order.md`](../plans/understrip-work-order.md)), and the
   M3 report ([`../evidence/2026-11-04-understrip-m3/README.md`](../evidence/2026-11-04-understrip-m3/README.md))
 - Live project: `puvjfhwxigxjpsvdwrwf` (as in [`../catalog/cosmetics/server-catalog.json`](../catalog/cosmetics/server-catalog.json))
-- Branch with the client that uses it: `claude/nifty-lamport-jdl74i` (not merged to `main`; the website doesn't have it)
+- Branch with the client that uses it: `claude/nifty-lamport-jdl74i` (merged to `main` as `600bf32`, live since v0.12.0)
 
 ## What it changes (in file order)
 

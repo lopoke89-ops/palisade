@@ -1,7 +1,7 @@
 {
   "project": "puvjfhwxigxjpsvdwrwf",
-  "verified": "2026-10-03",
-  "migration": "20261003153435_v0964_gauntlet_rewards",
+  "verified": "2026-12-03",
+  "migration": "20261104194221_v0123_understrip_scaling_rewards",
   "items": [
     {
       "id": "bg:arcade",
@@ -13,6 +13,17 @@
       "need": null,
       "rarity": "e",
       "catalog_version": 0
+    },
+    {
+      "id": "bg:area67",
+      "box": "understrip",
+      "cat": "bg",
+      "key": "area67",
+      "src": "case",
+      "name": "Area 67 Fence at Dusk",
+      "need": null,
+      "rarity": "r",
+      "catalog_version": 6
     },
     {
       "id": "bg:aurora",
@@ -507,6 +518,17 @@
       "catalog_version": 4
     },
     {
+      "id": "bg:floodtunnels",
+      "box": "understrip",
+      "cat": "bg",
+      "key": "floodtunnels",
+      "src": "case",
+      "name": "The Flood Tunnels",
+      "need": null,
+      "rarity": "c",
+      "catalog_version": 6
+    },
+    {
       "id": "bg:frozenriver",
       "box": "winter",
       "cat": "bg",
@@ -742,6 +764,19 @@
       "catalog_version": 2
     },
     {
+      "id": "bg:skyline",
+      "box": null,
+      "cat": "bg",
+      "key": "skyline",
+      "src": "unlock",
+      "name": "Lit Skyline",
+      "need": {
+        "bo_perfect": 1
+      },
+      "rarity": "l",
+      "catalog_version": 5
+    },
+    {
       "id": "bg:snowquarry",
       "box": "winter",
       "cat": "bg",
@@ -751,6 +786,28 @@
       "need": null,
       "rarity": "r",
       "catalog_version": 2
+    },
+    {
+      "id": "bg:specimenhall",
+      "box": "understrip",
+      "cat": "bg",
+      "key": "specimenhall",
+      "src": "case",
+      "name": "Specimen Hall",
+      "need": null,
+      "rarity": "e",
+      "catalog_version": 6
+    },
+    {
+      "id": "bg:stripnight",
+      "box": "understrip",
+      "cat": "bg",
+      "key": "stripnight",
+      "src": "case",
+      "name": "The Strip at Night",
+      "need": null,
+      "rarity": "e",
+      "catalog_version": 6
     },
     {
       "id": "bg:summitcommand",
@@ -773,6 +830,17 @@
       "need": null,
       "rarity": "r",
       "catalog_version": 0
+    },
+    {
+      "id": "bg:vaultdoor",
+      "box": "understrip",
+      "cat": "bg",
+      "key": "vaultdoor",
+      "src": "case",
+      "name": "Casino Vault Door",
+      "need": null,
+      "rarity": "r",
+      "catalog_version": 6
     },
     {
       "id": "bg:viceblock",
@@ -863,6 +931,17 @@
       "catalog_version": 2
     },
     {
+      "id": "fx:abducted",
+      "box": "understrip",
+      "cat": "fx",
+      "key": "abducted",
+      "src": "case",
+      "name": "Abducted",
+      "need": null,
+      "rarity": "g",
+      "catalog_version": 6
+    },
+    {
       "id": "fx:ashbrand",
       "box": "blitz",
       "cat": "fx",
@@ -929,6 +1008,17 @@
       "catalog_version": 0
     },
     {
+      "id": "fx:bust",
+      "box": "understrip",
+      "cat": "fx",
+      "key": "bust",
+      "src": "case",
+      "name": "Bust",
+      "need": null,
+      "rarity": "c",
+      "catalog_version": 6
+    },
+    {
       "id": "fx:cinder",
       "box": "blitz",
       "cat": "fx",
@@ -971,6 +1061,17 @@
       "need": null,
       "rarity": "l",
       "catalog_version": 2
+    },
+    {
+      "id": "fx:dissolved",
+      "box": "understrip",
+      "cat": "fx",
+      "key": "dissolved",
+      "src": "case",
+      "name": "Dissolved",
+      "need": null,
+      "rarity": "l",
+      "catalog_version": 6
     },
     {
       "id": "fx:eight",
@@ -1100,6 +1201,17 @@
       "catalog_version": 4
     },
     {
+      "id": "fx:jackpot",
+      "box": "understrip",
+      "cat": "fx",
+      "key": "jackpot",
+      "src": "case",
+      "name": "Jackpot!",
+      "need": null,
+      "rarity": "e",
+      "catalog_version": 6
+    },
+    {
       "id": "fx:leaf",
       "box": "hybrid",
       "cat": "fx",
@@ -1133,6 +1245,19 @@
       "catalog_version": 4
     },
     {
+      "id": "fx:orbital",
+      "box": null,
+      "cat": "fx",
+      "key": "orbital",
+      "src": "unlock",
+      "name": "Orbital Strike",
+      "need": {
+        "bo_dest": 1
+      },
+      "rarity": "l",
+      "catalog_version": 5
+    },
+    {
       "id": "fx:ornamentpop",
       "box": "winter",
       "cat": "fx",
@@ -1153,6 +1278,17 @@
       "need": null,
       "rarity": "c",
       "catalog_version": 0
+    },
+    {
+      "id": "fx:plumes",
+      "box": "understrip",
+      "cat": "fx",
+      "key": "plumes",
+      "src": "case",
+      "name": "Showgirl Plumes",
+      "need": null,
+      "rarity": "r",
+      "catalog_version": 6
     },
     {
       "id": "fx:poop",
@@ -1403,6 +1539,17 @@
       "catalog_version": 0
     },
     {
+      "id": "hat:antennae",
+      "box": "understrip",
+      "cat": "hat",
+      "key": "antennae",
+      "src": "case",
+      "name": "Antenna Headband",
+      "need": null,
+      "rarity": "r",
+      "catalog_version": 6
+    },
+    {
       "id": "hat:aurorahalo",
       "box": "winter",
       "cat": "hat",
@@ -1458,6 +1605,19 @@
       "need": null,
       "rarity": "r",
       "catalog_version": 0
+    },
+    {
+      "id": "hat:blackout",
+      "box": null,
+      "cat": "hat",
+      "key": "blackout",
+      "src": "unlock",
+      "name": "Blackout Helmet",
+      "need": {
+        "bo_wins": 1
+      },
+      "rarity": "e",
+      "catalog_version": 5
     },
     {
       "id": "hat:bombhelm",
@@ -1572,6 +1732,17 @@
       "need": null,
       "rarity": "e",
       "catalog_version": 4
+    },
+    {
+      "id": "hat:eyeshade",
+      "box": "understrip",
+      "cat": "hat",
+      "key": "eyeshade",
+      "src": "case",
+      "name": "Dealer's Eyeshade",
+      "need": null,
+      "rarity": "c",
+      "catalog_version": 6
     },
     {
       "id": "hat:gclownhair",
@@ -1697,6 +1868,17 @@
       "catalog_version": 0
     },
     {
+      "id": "hat:neonhalo",
+      "box": "understrip",
+      "cat": "hat",
+      "key": "neonhalo",
+      "src": "case",
+      "name": "Neon Halo",
+      "need": null,
+      "rarity": "l",
+      "catalog_version": 6
+    },
+    {
       "id": "hat:nhelm",
       "box": "afterglow",
       "cat": "hat",
@@ -1741,6 +1923,17 @@
       "need": null,
       "rarity": "e",
       "catalog_version": 2
+    },
+    {
+      "id": "hat:plumecrest",
+      "box": "understrip",
+      "cat": "hat",
+      "key": "plumecrest",
+      "src": "case",
+      "name": "Showgirl Plume Crest",
+      "need": null,
+      "rarity": "e",
+      "catalog_version": 6
     },
     {
       "id": "hat:prop",
@@ -1875,6 +2068,17 @@
       "need": null,
       "rarity": "r",
       "catalog_version": 2
+    },
+    {
+      "id": "hat:tinfoil",
+      "box": "understrip",
+      "cat": "hat",
+      "key": "tinfoil",
+      "src": "case",
+      "name": "Tinfoil Hat",
+      "need": null,
+      "rarity": "c",
+      "catalog_version": 6
     },
     {
       "id": "hat:tophat",
@@ -2065,6 +2269,17 @@
       "catalog_version": 0
     },
     {
+      "id": "skin:cardsharp",
+      "box": "understrip",
+      "cat": "skin",
+      "key": "cardsharp",
+      "src": "case",
+      "name": "The Card Sharp",
+      "need": null,
+      "rarity": "l",
+      "catalog_version": 6
+    },
+    {
       "id": "skin:chrome",
       "box": "afterglow",
       "cat": "skin",
@@ -2096,6 +2311,17 @@
       "need": null,
       "rarity": "r",
       "catalog_version": 0
+    },
+    {
+      "id": "skin:custodian",
+      "box": "understrip",
+      "cat": "skin",
+      "key": "custodian",
+      "src": "case",
+      "name": "The Custodian",
+      "need": null,
+      "rarity": "l",
+      "catalog_version": 6
     },
     {
       "id": "skin:cyber",
@@ -2359,6 +2585,17 @@
       "catalog_version": 0
     },
     {
+      "id": "skin:generalissimo",
+      "box": "understrip",
+      "cat": "skin",
+      "key": "generalissimo",
+      "src": "case",
+      "name": "El Generalissimo",
+      "need": null,
+      "rarity": "e",
+      "catalog_version": 6
+    },
+    {
       "id": "skin:ggren",
       "box": null,
       "cat": "skin",
@@ -2431,6 +2668,19 @@
       "catalog_version": 2
     },
     {
+      "id": "skin:gnightshift",
+      "box": null,
+      "cat": "skin",
+      "key": "gnightshift",
+      "src": "unlock",
+      "name": "Gold Night Shift",
+      "need": {
+        "bo_dest": 10
+      },
+      "rarity": "g",
+      "catalog_version": 5
+    },
+    {
       "id": "skin:gold",
       "box": "supply",
       "cat": "skin",
@@ -2490,6 +2740,17 @@
       },
       "rarity": "g",
       "catalog_version": 0
+    },
+    {
+      "id": "skin:gunslinger",
+      "box": "understrip",
+      "cat": "skin",
+      "key": "gunslinger",
+      "src": "case",
+      "name": "The Gunslinger",
+      "need": null,
+      "rarity": "r",
+      "catalog_version": 6
     },
     {
       "id": "skin:hb_bakers",
@@ -2822,6 +3083,17 @@
       "catalog_version": 4
     },
     {
+      "id": "skin:highroller",
+      "box": "understrip",
+      "cat": "skin",
+      "key": "highroller",
+      "src": "case",
+      "name": "High Roller",
+      "need": null,
+      "rarity": "e",
+      "catalog_version": 6
+    },
+    {
       "id": "skin:holo",
       "box": "afterglow",
       "cat": "skin",
@@ -2910,6 +3182,19 @@
       "catalog_version": 0
     },
     {
+      "id": "skin:nightshift",
+      "box": null,
+      "cat": "skin",
+      "key": "nightshift",
+      "src": "unlock",
+      "name": "Night Shift",
+      "need": {
+        "bo_pois": 10
+      },
+      "rarity": "r",
+      "catalog_version": 5
+    },
+    {
       "id": "skin:nutcracker",
       "box": null,
       "cat": "skin",
@@ -2932,6 +3217,17 @@
       "need": null,
       "rarity": "g",
       "catalog_version": 0
+    },
+    {
+      "id": "skin:pitboss",
+      "box": "understrip",
+      "cat": "skin",
+      "key": "pitboss",
+      "src": "case",
+      "name": "The Pit Boss",
+      "need": null,
+      "rarity": "r",
+      "catalog_version": 6
     },
     {
       "id": "skin:polarrescue",
@@ -3141,6 +3437,28 @@
       "catalog_version": 0
     },
     {
+      "id": "skin:shelterdweller",
+      "box": "understrip",
+      "cat": "skin",
+      "key": "shelterdweller",
+      "src": "case",
+      "name": "Shelter Dweller",
+      "need": null,
+      "rarity": "r",
+      "catalog_version": 6
+    },
+    {
+      "id": "skin:sheriff",
+      "box": "understrip",
+      "cat": "skin",
+      "key": "sheriff",
+      "src": "case",
+      "name": "The Sheriff",
+      "need": null,
+      "rarity": "e",
+      "catalog_version": 6
+    },
+    {
       "id": "skin:skeleton",
       "box": "halloween",
       "cat": "skin",
@@ -3239,6 +3557,17 @@
       "catalog_version": 0
     },
     {
+      "id": "skin:stripking",
+      "box": "understrip",
+      "cat": "skin",
+      "key": "stripking",
+      "src": "case",
+      "name": "King of the Strip",
+      "need": null,
+      "rarity": "l",
+      "catalog_version": 6
+    },
+    {
       "id": "skin:summitranger",
       "box": null,
       "cat": "skin",
@@ -3285,6 +3614,17 @@
       },
       "rarity": "c",
       "catalog_version": 0
+    },
+    {
+      "id": "skin:visitor",
+      "box": "understrip",
+      "cat": "skin",
+      "key": "visitor",
+      "src": "case",
+      "name": "The Visitor",
+      "need": null,
+      "rarity": "g",
+      "catalog_version": 6
     },
     {
       "id": "skin:yard",
@@ -3482,6 +3822,17 @@
       "need": null,
       "rarity": "e",
       "catalog_version": 2
+    },
+    {
+      "id": "trail:chips",
+      "box": "understrip",
+      "cat": "trail",
+      "key": "chips",
+      "src": "case",
+      "name": "Poker Chips",
+      "need": null,
+      "rarity": "c",
+      "catalog_version": 6
     },
     {
       "id": "trail:comet",
@@ -3985,6 +4336,17 @@
       "catalog_version": 0
     },
     {
+      "id": "trail:jackpotcoins",
+      "box": "understrip",
+      "cat": "trail",
+      "key": "jackpotcoins",
+      "src": "case",
+      "name": "Jackpot Coins",
+      "need": null,
+      "rarity": "r",
+      "catalog_version": 6
+    },
+    {
       "id": "trail:lagoon",
       "box": "afterglow",
       "cat": "trail",
@@ -4016,6 +4378,17 @@
       "need": null,
       "rarity": "r",
       "catalog_version": 0
+    },
+    {
+      "id": "trail:neontube",
+      "box": "understrip",
+      "cat": "trail",
+      "key": "neontube",
+      "src": "case",
+      "name": "Neon Tube",
+      "need": null,
+      "rarity": "r",
+      "catalog_version": 6
     },
     {
       "id": "trail:pink",
@@ -4097,6 +4470,17 @@
       "catalog_version": 0
     },
     {
+      "id": "trail:saucerbolt",
+      "box": "understrip",
+      "cat": "trail",
+      "key": "saucerbolt",
+      "src": "case",
+      "name": "Saucer Bolt",
+      "need": null,
+      "rarity": "e",
+      "catalog_version": 6
+    },
+    {
       "id": "trail:sigil",
       "box": "blitz",
       "cat": "trail",
@@ -4163,6 +4547,19 @@
       "catalog_version": 0
     },
     {
+      "id": "trail:streetlight",
+      "box": null,
+      "cat": "trail",
+      "key": "streetlight",
+      "src": "unlock",
+      "name": "Streetlight",
+      "need": {
+        "bo_pois": 50
+      },
+      "rarity": "e",
+      "catalog_version": 5
+    },
+    {
       "id": "trail:sunset",
       "box": "afterglow",
       "cat": "trail",
@@ -4196,6 +4593,17 @@
       "need": null,
       "rarity": "r",
       "catalog_version": 2
+    },
+    {
+      "id": "trail:tractorbeam",
+      "box": "understrip",
+      "cat": "trail",
+      "key": "tractorbeam",
+      "src": "case",
+      "name": "Tractor Beam",
+      "need": null,
+      "rarity": "e",
+      "catalog_version": 6
     }
   ]
 }
