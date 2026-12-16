@@ -317,6 +317,9 @@ func _ready() -> void:
 	rv.add_child(tab_holder)
 	grid = UiKit.vbox(8)
 	scroll = UiKit.scroller(grid)
+	# Square thumbnails change height with width. Keep the scrollbar gutter
+	# stable so a nearly full grid can't toggle overflow on every layout pass.
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rv.add_child(scroll)
 	render()

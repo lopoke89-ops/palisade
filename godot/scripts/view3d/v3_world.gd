@@ -21,7 +21,8 @@ var sim: Sim
 var m
 var dirty := true
 var map_key := ""
-var terr_key := ""
+var terrain_size := -1
+var terrain_changes := 0
 var mat_ground: ShaderMaterial
 var mat_props: ShaderMaterial
 var mat_front: ShaderMaterial   # trees and fences in front of the yard: fade when someone stands behind
@@ -161,7 +162,7 @@ func frame(dt: float) -> void:
 	if mk != map_key or dirty:
 		map_key = mk
 		dirty = false
-		terr_key = ""
+		terrain_size = -1
 		for ch in map_root.get_children():
 			ch.queue_free()
 		for k in props.keys():
@@ -170,12 +171,13 @@ func frame(dt: float) -> void:
 		node_look.clear()
 		cache.clear()
 		scenery.build_map(map_root)
-	var tk := "%s|%d|%d" % [mk, sim.terr_log.size(), sim.terr.size()]
-	if tk != terr_key:
-		terr_key = tk
-		for ch in terr_root.get_children():
-			ch.queue_free()
-		_build_terrain()
+	if terrain_size != sim.terr.size() or terrain_changes != sim.terr_log.size():
+		if terrain_size != sim.terr.size() or not _only_blast_doors_changed():
+			for ch in terr_root.get_children():
+				ch.queue_free()
+			_build_terrain()
+		terrain_size = sim.terr.size()
+		terrain_changes = sim.terr_log.size()
 	_who()
 	_walls()
 	_debris()
@@ -233,6 +235,16 @@ func _who() -> void:
 
 
 # ---------------------------------------------------------------- terrain
+
+## UsView3D.walls already tracks the shutters. Keep the hall when only they moved.
+func _only_blast_doors_changed() -> bool:
+	if not is_instance_valid(tunnels) or terrain_changes >= sim.terr_log.size() or not sim.lay.has("haz"):
+		return false
+	for i in range(terrain_changes, sim.terr_log.size()):
+		var k := int(sim.terr_log[i])
+		if sim.lay.haz[k] != UsDeep.HZ_BLAST or sim.terr[k] not in [PalMaps.T_GROUND, PalMaps.T_SHUT]:
+			return false
+	return true
 
 ## the ground of the yard (each map its own), its water and flood, bridges, pits, cracks, rocks and drums
 func _build_terrain() -> void:

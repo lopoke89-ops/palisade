@@ -79,7 +79,8 @@ func build():
 			if reg==1 and hz==0: col=ground_col(tile,Pal.hash2(x,y))
 			else: col=reg_ground(tile,hz,x,y,Pal.hash2(x,y))
 			floor_mesh.quad(Vector3(x,0,y),Vector3(x,0,y+1),Vector3(x+1,0,y+1),Vector3(x+1,0,y),col)
-			if tile in [PalMaps.T_GROUND,PalMaps.T_LOW]:
+			# Keep the painted floor underneath a blast door even when it starts shut.
+			if tile in [PalMaps.T_GROUND,PalMaps.T_LOW] or hz==UsDeep.HZ_BLAST:
 				if reg==1 and hz==0: ground_detail(floor_mesh,x,y,Pal.hash2(x,y))
 				else: reg_detail(floor_mesh,hz,x,y,Pal.hash2(x,y))
 			if tile==PalMaps.T_LOW: flooded.quad(Vector3(x,.06,y),Vector3(x,.06,y+1),Vector3(x+1,.06,y+1),Vector3(x+1,.06,y),Color("#276f7b"))
