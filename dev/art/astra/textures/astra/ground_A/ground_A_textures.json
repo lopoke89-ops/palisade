@@ -1,0 +1,49 @@
+{
+ "patch_tiles": 4,
+ "patch_res": 1024,
+ "texels_per_tile": 256,
+ "texels_per_m": 133.1,
+ "yard_mask_res": 1024,
+ "yard_texels_per_tile": 64,
+ "stats": {
+  "rough_dry": [
+   0.758,
+   0.859
+  ],
+  "rough_wet_pockets": [
+   0.09,
+   0.379
+  ],
+  "puddle_cover": 0.0535,
+  "wet_cover": 0.625
+ },
+ "seam_ratio_xy": {
+  "bc": [
+   1.112,
+   0.759
+  ],
+  "height": [
+   0.653,
+   0.552
+  ],
+  "rough": [
+   0.91,
+   0.352
+  ],
+  "normal": [
+   0.973,
+   0.751
+  ]
+ },
+ "yard_mask_cover": {
+  "R": 0.0278,
+  "G": 0.0134,
+  "B": 0.0011
+ },
+ "channels": {
+  "T_Soil_A_1K_H": "R height rank 0-1 (uniform; 18 mm relief in the normals), G basin (where water stands)",
+  "T_Yard_A_1K_MASK": "R rut depth, G damp spot, B boot scuff, A broad wear (0.5 neutral)",
+  "ORM": "R occlusion, G roughness, B metallic 0"
+ },
+ "seeds": "patch 3031, noise 301-340; yard 3041, lanes 3051/3052, edges 3061, wear 3071/3072"
+}

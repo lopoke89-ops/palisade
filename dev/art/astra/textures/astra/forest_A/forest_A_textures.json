@@ -1,0 +1,76 @@
+{
+ "res": 1024,
+ "regions": {
+  "bark": [
+   8,
+   8,
+   112,
+   1008
+  ],
+  "dead": [
+   136,
+   8,
+   48,
+   1008
+  ],
+  "mass": [
+   200,
+   8,
+   176,
+   496
+  ],
+  "stone": [
+   200,
+   520,
+   176,
+   496
+  ],
+  "dense": [
+   392,
+   8,
+   304,
+   330
+  ],
+  "medium": [
+   712,
+   8,
+   304,
+   330
+  ],
+  "sparse": [
+   392,
+   346,
+   304,
+   330
+  ],
+  "broken": [
+   712,
+   346,
+   304,
+   330
+  ],
+  "fern": [
+   392,
+   684,
+   304,
+   330
+  ],
+  "leader": [
+   712,
+   684,
+   304,
+   330
+  ]
+ },
+ "slots": [
+  "dense",
+  "medium",
+  "sparse",
+  "broken",
+  "fern",
+  "leader"
+ ],
+ "seeds": "spray seeds 500+17k, atlas rng 2026, bark 11-13/31-33, stone 41-43",
+ "alpha": "BC alpha = spray coverage (cutoff 0.5); RGB bled into transparent texels",
+ "orm": "R occl, G rough, B metal 0"
+}
