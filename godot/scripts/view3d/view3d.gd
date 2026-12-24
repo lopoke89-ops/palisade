@@ -213,3 +213,13 @@ func paint_labels() -> void:
 		return
 	actors.paint_labels()
 	world.paint_labels()
+
+
+## Drop the art shared through static variables. Called as the game closes: static variables outlive the renderer,
+## and freeing meshes, materials and textures after it is gone can crash on exit.
+static func release_art() -> void:
+	V3World.AstraTrees.release()
+	V3World.AstraGround.release()
+	V3World.AstraTimber.release()
+	V3World.Forts.release()
+	UsView3D.atlas = null

@@ -47,3 +47,9 @@ static func stack(layers: int) -> MultiMesh:
 		mm.set_instance_transform(j, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * V3.CHAR), Vector3.UP * (j * 5.0 * V3.PXV)))
 	stacks[layers] = mm
 	return mm
+
+
+static func release() -> void:
+	stacks.clear()
+	modules.clear()
+	tried = false

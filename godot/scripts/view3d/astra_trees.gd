@@ -160,3 +160,9 @@ func commit(root: Node3D, grade: bool) -> void:
 		mi.multimesh = mm
 		mi.cast_shadow = L[3]
 		root.add_child(mi)
+
+
+static func release() -> void:
+	_meshes.clear()
+	_mats.clear()
+	_tried = false

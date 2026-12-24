@@ -68,3 +68,7 @@ func finish(n: int, soil: ShaderMaterial) -> void:
 		previous = occupancy.duplicate()
 		soil.set_shader_parameter("contacts",contact)
 		soil.set_shader_parameter("contact_on",true)
+
+
+static func release() -> void:
+	meshes = {}

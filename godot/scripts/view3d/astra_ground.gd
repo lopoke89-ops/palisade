@@ -15,7 +15,7 @@ static func _detail_for(n: int) -> Texture2D:
 		detail = load(DIR.path_join("yard_detail_%d.png" % n)) as Texture2D
 	return detail
 
-## the soil material for this map's ground (outside: the scenery ground round the yard), or null: 
+## the soil material for this map's ground (outside: the scenery ground round the yard), or null:
 ## a map failed, or this map isn't the Yard. The caller keeps its old material then. grid is the caller's grid value.
 static func for_sim(sim: Sim, outside: bool, sun_k: float, grid: float) -> ShaderMaterial:
 	if sim.map_id != "yard" or sim.is_frost() or not (sim.N == 16 or sim.N == 24):
@@ -66,3 +66,10 @@ static func _load() -> void:
 		else:
 			_in = mt
 	print("astra ground: on, maps from ", DIR)
+
+
+static func release() -> void:
+	_in = null
+	_out = null
+	detail = null
+	_tried = false
