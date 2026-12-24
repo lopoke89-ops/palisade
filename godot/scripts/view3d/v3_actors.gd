@@ -612,6 +612,8 @@ func frame(dt: float) -> void:
 		var r := _rec("p:" + str(p.id), _player_model(p), "player")
 		if not r.is_empty():
 			_player(r, p, dt)
+			if V.inspector.hide_self and p.id == sim.player.id:
+				r.node.visible = false
 	var q: Dictionary = sim.qm
 	if not q.get("gone", false) and not q.is_empty() and lib.has("npc:delgado"):
 		var r := _rec("qm", "npc:delgado", "qm")
@@ -668,6 +670,10 @@ func frame(dt: float) -> void:
 
 
 func _on_screen(p: Vector3, marg: float) -> bool:
+	if V.inspector.underground:
+		return V.cam.global_position.distance_squared_to(p)<289.0
+	if V.inspector.mode:
+		return true
 	var s: Vector2 = V.screen_of(p)
 	var pad: float = marg * V.m.v.TW2 + 60.0
 	return s.x > -pad and s.x < V.m.v.W + pad and s.y > -pad and s.y < V.m.v.H + pad * 1.5

@@ -8,6 +8,8 @@ extends RefCounted
 ## become PXV units, widths across the screen PXH.
 
 const V3 = preload("res://scripts/view3d/view3d.gd")
+const AstraGround := preload("res://scripts/view3d/astra_ground.gd")
+const AstraTrees := preload("res://scripts/view3d/astra_trees.gd")
 
 var W   # V3World
 var sim: Sim
@@ -133,7 +135,8 @@ func _outside() -> void:
 				W._line(g, Vector2(i + 0.3 + h * 0.4, j + 0.5), Vector2(i + 0.3 + h * 0.4 + 0.09, j + 0.5 - 0.02), 0.02, col.lerp(Color8(107, 84, 51), 0.35))
 			elif not Q and d == 1 and h > 0.7:
 				g.disc(i + 0.5, j + 0.5, 7 * V3.PXH, 5 * V3.PXH, 0.003, col.lerp(Color8(84, 104, 64), 0.35), 9)
-	var gm: MeshInstance3D = W.mesh_node(root, g.commit(), W.mat_ground)
+	var soil := AstraGround.for_sim(sim, true, V3World.SUN_K, 0.2)   # the yard's soil fading out under the trees
+	var gm: MeshInstance3D = W.mesh_node(root, g.commit(), soil if soil != null else W.mat_ground)
 	gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if wv.size() > 0:
 		W.mesh_node(root, wv.commit(), W.mat_water, false)
@@ -141,9 +144,16 @@ func _outside() -> void:
 	var back := V3Mesh.new()
 	back.anchor = Vector2(-9999, -9999)
 	var front := V3Mesh.new()
+	var trees = AstraTrees.for_sim(sim)   # the B02 trees from the same records, or null
 	for tr in forest[0]:
-		_tree(back, tr)
+		if trees != null and trees.takes(tr):
+			trees.add(tr, false)
+		else:
+			_tree(back, tr)
 	for tr in forest[1]:
+		if trees != null and trees.takes(tr):
+			trees.add(tr, true)
+			continue
 		front.anchor = Vector2(tr.x, tr.y) if tr.kind < 2 else Vector2(-9999, -9999)
 		_tree(front, tr)
 	for q in N:
@@ -160,6 +170,8 @@ func _outside() -> void:
 		W.mesh_node(root, back.commit(), W.mat_props)
 	if front.size() > 0:
 		W.mesh_node(root, front.commit(), W.mat_front)
+	if trees != null:
+		trees.commit(root, W.V.use_yard_light())
 
 
 ## the ground's height outside the yard: Frostpeak's terraces carry on behind it (north and west, as the 2D paints

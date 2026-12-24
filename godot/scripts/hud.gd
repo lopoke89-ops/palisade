@@ -358,6 +358,9 @@ func reset() -> void:
 		set_tip("Free-for-all. First to %d drops wins. The cover can't be broken." % int(Pal.PVP.ffaGoal))
 	elif sim.campaign():
 		set_tip("CHAPTER 1 · THE YARD. %s Three raids here, then your kit travels onward. Prepare at the core." % Sim.CAMPAIGN.story[0])
+	elif sim.understrip():
+		tip_stage = 9
+		set_tip("Rest at neon shrines to refill your juice. Find the lift to descend.")
 	elif sim.casino():
 		set_tip("Walk up to a free seat or a machine and tap SIT or PLAY." if _touch() else "Walk up to a free seat or a machine and press E.")
 	else:
@@ -399,7 +402,7 @@ static func clock(t: float) -> String:
 # ---------------------------------------------------------------- every frame (hud() in 11-hud-chat.js)
 
 func _process(dt: float) -> void:
-	visible = not m.demo
+	visible = not m.demo and (m.v3 == null or not m.v3.inspector.mode)
 	if not visible:
 		return
 	_toast_tick(dt)

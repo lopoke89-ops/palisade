@@ -13,6 +13,10 @@ const WORLD_SH := preload("res://shaders/v3/world.gdshader")
 const WALL_SH := preload("res://shaders/v3/wall.gdshader")
 const WATER_SH := preload("res://shaders/v3/water.gdshader")
 const FLOOD_SH := preload("res://shaders/v3/flood.gdshader")
+const AstraGround := preload("res://scripts/view3d/astra_ground.gd")
+const AstraTrees := preload("res://scripts/view3d/astra_trees.gd")
+const AstraTimber := preload("res://scripts/view3d/astra_timber.gd")
+var timber_active := false
 const SUN_K := 0.2   # with the ambient (View3D.AMBIENT) a lit face shows its 2D colour
 
 var tunnels: UsView3D
@@ -28,6 +32,11 @@ var mat_props: ShaderMaterial
 var mat_front: ShaderMaterial   # trees and fences in front of the yard: fade when someone stands behind
 var mat_bldg: ShaderMaterial   # the city's buildings: fade in front of the soldiers
 var mat_wall: ShaderMaterial
+var block_atlas: Texture2D
+const Forts := preload("res://scripts/view3d/astra_forts.gd")
+var forts: Forts
+var yard_soil: ShaderMaterial
+var grid_visibility := 1.0
 var mat_water: ShaderMaterial
 var mat_flood: ShaderMaterial
 var map_root: Node3D   # rebuilt with the map
@@ -65,6 +74,8 @@ func _init(view) -> void:
 	mat_bldg = _world_mat(4.5, 2.6)
 	mat_wall = ShaderMaterial.new()
 	mat_wall.shader = WALL_SH
+	block_atlas = load("res://art/astra/blocks.png") as Texture2D
+	mat_wall.set_shader_parameter("block_atlas", block_atlas)
 	var tops: Array = []
 	var ls: Array = []
 	var rs: Array = []
@@ -160,16 +171,25 @@ func frame(dt: float) -> void:
 	_vis()
 	var mk := "%s|%d|%d|%d|%d" % [sim.map_id, sim.N, m.game_n, 1 if sim.casino() else 0, int(sim.game.us.level) if sim.understrip() else -1]
 	if mk != map_key or dirty:
+		forts = null
+		mat_wall.set_shader_parameter("use_blocks", block_atlas != null and sim.map_id == "yard" and not sim.is_frost() and sim.pvp() == "")
 		map_key = mk
 		dirty = false
 		terrain_size = -1
 		for ch in map_root.get_children():
 			ch.queue_free()
+		if V.use_yard_light() and block_atlas != null:
+			var kit := Forts.new()
+			if kit.setup(map_root, mat_wall):
+				forts = kit
+				_armory_light()
+		mat_wall.set_shader_parameter("physical", forts != null)
 		for k in props.keys():
 			props[k].mi.queue_free()
 		props.clear()
 		node_look.clear()
 		cache.clear()
+		timber_active = sim.map_id == "yard" and not sim.is_frost() and AstraTimber.available()
 		scenery.build_map(map_root)
 	if terrain_size != sim.terr.size() or terrain_changes != sim.terr_log.size():
 		if terrain_size != sim.terr.size() or not _only_blast_doors_changed():
@@ -180,6 +200,12 @@ func frame(dt: float) -> void:
 		terrain_changes = sim.terr_log.size()
 	_who()
 	_walls()
+	if yard_soil != null:
+		var target := 0.88 if m.settings.data.get("build", true) else 0.0
+		var next := move_toward(grid_visibility, target, dt * 3.0)
+		if next != grid_visibility:
+			grid_visibility = next
+			yard_soil.set_shader_parameter("grid_visibility", next)
 	_debris()
 	_props()
 	_ghost()
@@ -196,6 +222,15 @@ func frame(dt: float) -> void:
 
 ## the tiles on screen (with the margin the quality knobs give), as _vis_bounds does for the 2D
 func _vis() -> void:
+	if V.inspector.underground:
+		# Keep the camera boom inside the loaded area and avoid submitting the entire dungeon.
+		var x:=floori(sim.player.x/4.0)*4
+		var y:=floori(sim.player.y/4.0)*4
+		vis=[maxi(0,x-19),mini(sim.N-1,x+22),maxi(0,y-19),mini(sim.N-1,y+22)]
+		return
+	if V.inspector.mode:
+		vis = [0,sim.N-1,0,sim.N-1]
+		return
 	var v: IsoView = m.v
 	var N: int = sim.N
 	var lo := Vector2(1e9, 1e9)
@@ -223,6 +258,9 @@ func _who() -> void:
 			break
 		if not e.dead:
 			all.append(Vector4(e.x, e.y, 0, 0))
+	if V.inspector.mode:
+		all.clear()
+		mine.clear()
 	for mt in [[mat_front, all], [mat_bldg, mine]]:
 		var arr: Array = mt[1].slice(0, 24)
 		var n := arr.size()
@@ -230,8 +268,14 @@ func _who() -> void:
 			arr.append(Vector4.ZERO)
 		mt[0].set_shader_parameter("who", arr)
 		mt[0].set_shader_parameter("who_n", n)
+	if AstraTrees.on():   # the B02 front trees fade by the same rule as mat_front
+		var aw: Array = all.slice(0, 24)
+		var an := aw.size()
+		while aw.size() < 24:
+			aw.append(Vector4.ZERO)
+		AstraTrees.set_who(aw, an)
 	var p: Dictionary = sim.player
-	mat_wall.set_shader_parameter("me", Vector2(p.x, p.y) if p.alive else Vector2(-99, -99))
+	mat_wall.set_shader_parameter("me", Vector2(p.x, p.y) if p.alive and not V.inspector.mode else Vector2(-99, -99))
 
 
 # ---------------------------------------------------------------- terrain
@@ -249,12 +293,21 @@ func _only_blast_doors_changed() -> bool:
 ## the ground of the yard (each map its own), its water and flood, bridges, pits, cracks, rocks and drums
 func _build_terrain() -> void:
 	tunnels = null
+	yard_soil = null
 	if sim.understrip():
 		tunnels = UsView3D.new(self)
 		terr_root.add_child(tunnels)
 		tunnels.build()
 		return
 	var N: int = sim.N
+	var soil := AstraGround.for_sim(sim, false, SUN_K, 0.2)
+	if soil != null and soil.get_shader_parameter("has_detail"):
+		yard_soil = soil
+		soil.set_shader_parameter("contact_on", false)
+		if forts != null:
+			forts.previous.clear()
+		grid_visibility = 0.88 if m.settings.data.get("build", true) else 0.0
+		soil.set_shader_parameter("grid_visibility", grid_visibility)
 	var g := V3Mesh.new()
 	g.sim = sim
 	g.anchor = Vector2(-9999, -9999)
@@ -311,11 +364,13 @@ func _build_terrain() -> void:
 			elif sim.map_id == "quarry":
 				if h > 0.8:
 					g.disc(i + 0.3 + h * 0.4, j + 0.5, 2.4 * V3.PXH * 1.4, 1.4 * V3.PXH * 1.4, 0.003, col.lerp(Color8(150, 140, 120), 0.3), 8)
-			elif h > 0.86:
+			elif h > 0.86 and yard_soil == null:
 				var off := (h - 0.9) * 40 * V3.PXH
 				g.disc(i + 0.5 + off * 0.7, j + 0.5 - off * 0.7, 6 * V3.PXH, 4.4 * V3.PXH, 0.003, col.lerp(Color8(84, 104, 64), 0.35), 9)
+	if yard_soil != null:
+		_fence_grass(pr, N)
 	var am := g.commit()
-	var gmi := mesh_node(terr_root, am, mat_ground)
+	var gmi := mesh_node(terr_root, am, soil if soil != null else mat_ground)
 	gmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if frost else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mat_ground.set_shader_parameter("grid", 0.0 if city or cas else 0.2)
 	if w.size() > 0:
@@ -325,6 +380,24 @@ func _build_terrain() -> void:
 	flood_mi = null
 	if fl.size() > 0:
 		flood_mi = mesh_node(terr_root, fl.commit(), mat_flood, false)
+
+
+## Sparse low tufts batched into the terrain props. Never consume simulation RNG.
+func _fence_grass(pr: V3Mesh, n: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8147 + n
+	var shades := [Color.html("#4d552c"), Color.html("#707133"), Color.html("#83743c"), Color.html("#46552e")]
+	for side in 4:
+		for cluster in n * 2:
+			var along := rng.randf_range(0.25, n - 0.25)
+			var depth := rng.randf_range(0.12, 0.84)
+			var pos := Vector3(along, 0.0, depth if side < 2 else n - depth)
+			if side % 2 == 1:
+				pos = Vector3(pos.z, 0, pos.x)
+			for blade in 9:
+				var root := pos + Vector3(rng.randf_range(-0.1, 0.1), 0, rng.randf_range(-0.1, 0.1))
+				var tip := root + Vector3(rng.randf_range(-0.085, 0.085), rng.randf_range(0.056, 0.16), rng.randf_range(-0.085, 0.085))
+				pr.tri(root, root + Vector3(0.021, 0, -0.021), tip, shades[rng.randi_range(0, 3)])
 
 
 func _bridge(pr: V3Mesh, i: int, j: int) -> void:
@@ -433,6 +506,8 @@ func _bar_edge(pr: V3Mesh, a: Vector3, b: Vector3, col: Color) -> void:
 ## the char from burning and the hit flash; the Foreman's slabs are rough grey blocks with a cap
 func _walls() -> void:
 	var N: int = sim.N
+	if forts != null:
+		forts.begin(sim)
 	var buf := PackedFloat32Array()
 	var n := 0
 	burning.clear()
@@ -457,10 +532,17 @@ func _walls() -> void:
 			var st := Pal.wall_state(w)
 			var h := WH * (0.58 if st == 2 else 1.0)
 			var code: int = int(w.mat) + (8 if w.get("door", false) else 0)
-			_inst(buf, i + 0.03, j + 0.03, 0.94, 0.94, hz, h, code, st, float(w.get("char", 0.0)), 1.0 if w.get("flash", 0.0) > 0 else 0.0)
-			n += 1
+			var bucket := buf
+			if forts != null:
+				bucket = forts.buffers[int(w.mat)*3+st]
+				forts.occupancy[j*N+i] = 255
+			else:
+				n += 1
+			_inst(bucket, i + 0.03, j + 0.03, 0.94, 0.94, hz, h, code, st, float(w.get("char", 0.0)), 1.0 if w.get("flash", 0.0) > 0 else 0.0)
 			if w.get("fire", 0.0) > 0:
 				burning.append([i + 0.5, j + 0.5, hz + h])
+	if forts != null:
+		forts.finish(N, yard_soil)
 	if wall_mm.instance_count != n:
 		wall_mm.instance_count = n
 	if n > 0:
@@ -491,6 +573,18 @@ func _debris() -> void:
 		for q in 4:
 			var hs := Pal.hash2(i * 5 + q, j * 3 + q)
 			var hs2 := Pal.hash2(i * 3 + q, j * 7 + q)
+			if forts != null:
+				var center := Vector3(i + 0.17 + hs*0.66, hz+0.035, j + 0.17 + hs2*0.66)
+				var axis := Vector3(cos(q*2.4),0,sin(q*2.4))
+				match sim.debris[k]:
+					1:
+						g.bar(center-axis*0.14,center+axis*0.14,0.026,c(M.top))
+					3:
+						g.bar(center-axis*0.13,center+Vector3.UP*0.07,0.035,c("#656969"))
+						g.bar(center+Vector3.UP*0.07,center+axis*0.11,0.032,c("#8c6040"))
+					_:
+						g.prism(center.x,center.z,0.10,hz,hz+0.07+hs*0.07,c(M.l),c(M.top),5,0.07)
+				continue
 			g.box(i + 0.15 + hs * 0.55, j + 0.15 + hs2 * 0.55, i + 0.3 + hs * 0.55, j + 0.3 + hs2 * 0.55, hz, hz + 3 * V3.PXV, c(M.top).darkened(0.25), c(M.l).darkened(0.25), c(M.r).darkened(0.25))
 	debris_mi.mesh = g.commit() if g.size() > 0 else null
 
@@ -537,7 +631,21 @@ func _props() -> void:
 			continue
 		var sk := "n|%d|%d|%d|%d|%d" % [n.i, n.j, n.type, layers, 1 if n.locked else 0]
 		var id := "n%d_%d" % [n.i, n.j]
-		_prop(id, sk, _node.bind(n, layers))
+		if timber_active and n.type == 0:
+			id = "timber:" + id
+			var pile: MultiMeshInstance3D
+			if props.has(id):
+				pile = props[id].mi
+			else:
+				pile = MultiMeshInstance3D.new()
+				props_root.add_child(pile)
+				props[id] = {"mi": pile}
+			pile.position = Vector3(n.i + 0.5, sim.height_at(n.i + 0.5, n.j + 0.5) * V3.TER, n.j + 0.5)
+			pile.multimesh = AstraTimber.stack(layers)
+			pile.visible = true
+			props[id].seen = frame_n
+		else:
+			_prop(id, sk, _node.bind(n, layers))
 		node_look[tk] = [n.type, layers, n.locked, id]
 	if sim.pvp() == "base":
 		for co in sim.cores:
@@ -567,10 +675,60 @@ func _stake_prop(co: Dictionary) -> void:
 	_prop("s%d_%d" % [co.i, co.j], sk, _stake.bind(co, band, f))
 
 
+func _armory_light() -> void:
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(sim.core.i+0.77,0.57,sim.core.j+1.12)
+	lamp.light_color = Color(1.0,0.67,0.33)
+	lamp.light_energy = 0.68
+	lamp.omni_range = 2.2
+	lamp.omni_attenuation = 1.6
+	lamp.shadow_enabled = false
+	map_root.add_child(lamp)
+
+
+## A single-tile field depot. Keep the team band, damage flash and original interaction centre.
+func _depot(g: V3Mesh, i: int, j: int, band: Color, flash: bool) -> void:
+	var iron := c("#393d38")
+	var olive := c("#964530") if flash else c("#616338")
+	var timber := c("#94603a")
+	var origin := Vector3(i,0,j)
+	var box := func(x,z,w,d,y,h,col: Color):
+		g.box(i+x,j+z,i+x+w,j+z+d,y,y+h,col,col.darkened(.18),col.darkened(.32))
+	box.call(.035,.06,.93,.89,0,.09,iron)
+	box.call(.08,.08,.79,.45,.09,.69,olive)
+	for x in [.075,.86]:
+		for z in [.08,.84]:
+			box.call(x,z,.065,.065,.07,.81,timber)
+	box.call(.08,.55,.84,.39,.1,.29,olive)
+	box.call(.05,.51,.9,.47,.39,.06,timber)
+	box.call(.09,.94,.82,.025,.27,.075,band)
+	box.call(.93,.08,.024,.82,.27,.075,band)
+	for q in 4:
+		var x := .16+q*.145
+		box.call(x,.54,.042,.045,.45,.28,iron)
+		box.call(x-.012,.55,.065,.048,.45,.105,timber)
+	box.call(.16,.74,.26,.16,.45,.14,c("#555b3c"))
+	box.call(.15,.73,.28,.18,.59,.022,iron)
+	box.call(.28,.91,.04,.02,.53,.05,band)
+	# Raised seams on a shallow pitched sheet roof.
+	for q in 10:
+		var h := .88 - q*.009
+		box.call(.01+q*.098,.01,.099,.98,h,.033,c("#58665e"))
+		box.call(.01+q*.098,.01,.017,.98,h+.033,.021,c("#859086"))
+	box.call(.68,.84,.135,.112,.76,.045,iron)
+	box.call(.70,.855,.095,.09,.69,.07,Color(1,.78,.39,.08))
+	var pole := origin+Vector3(.22,1.31,.26)
+	g.bar(origin+Vector3(.22,.82,.26),pole,.015,iron)
+	g.tri(pole,pole+V3.CAM_R*.39-Vector3.UP*.06,pole-Vector3.UP*.2,band,V3.CAM_B)
+
+
 ## the stake: a dark green post with a band round it and a flag on a pole (the band in the team's colour in PvP)
 func _stake(g: V3Mesh, co: Dictionary, band: String, f: bool) -> void:
 	var i: int = co.i
 	var j: int = co.j
+	if forts != null:
+		_depot(g,i,j,c(band),f)
+		return
 	var hz := sim.height_at(i + 0.5, j + 0.5) * V3.TER
 	var WH := V3.WALL_H
 	g.box(i + 0.14, j + 0.14, i + 0.86, j + 0.86, hz, hz + WH * 1.15, c("#8a4a34") if f else c("#4d5c40"), c("#6a3424") if f else c("#38452e"), c("#50281c") if f else c("#2a3421"))
@@ -630,6 +788,9 @@ func _face_oval(g: V3Mesh, x: float, z: float, y: float, rx: float, ry: float, c
 # ---------------------------------------------------------------- the build ghost
 
 func _ghost() -> void:
+	ghost.visible = not V.inspector.mode
+	if V.inspector.mode:
+		return
 	var p: Dictionary = sim.player
 	var tg := {}
 	if not (not p.alive or sim.game.phase == "over" or sim.casino() or sim.understrip() or m.demo or not m.settings.data.get("build", true) or sim.pvp() == "ffa"):

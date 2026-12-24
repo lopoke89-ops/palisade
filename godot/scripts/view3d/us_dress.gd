@@ -752,3 +752,119 @@ func frame(g: V3Mesh, t: float, view) -> void:
 ## what the plan made, for the coverage sheet and the tests
 func report() -> Dictionary:
 	return {"level": level, "walls": wall.size(), "pieces": count, "flat": flat.size(), "drips": drips.size(), "muted_tags": mute.size(), "skipped": skipped}
+
+## High-detail Understrip preview. Attach to the cached wall paint so lowered walls
+## take all of their equipment with them. Return true when a cabinet occupies the tag area.
+func service_bay(g: V3Mesh, x: int, y: int, k: int) -> bool:
+	if life < 1:
+		return false
+	var steel := Color("#484f50")
+	var rim := Color("#92958a")
+	var dark := Color("#1a2226")
+	var paint := Color(["#b55b35","#da903b","#59b8c6"][reg-1])
+	var occupied := false
+	for f in 2:
+		if not _face(x,y,f):
+			continue
+		var F := frame_of(x,y,f)
+		var col := x if f==0 else y
+		# Continuous lintel; the stepped uprights bracket each four-tile span and shutter.
+		_fbox(g,F,0,1,1.16,1.24,0,.083,steel)
+		_fq(g,F,0,1,1.164,1.183,.085,rim)
+		var step := 1 if f==0 else -1
+		for side in [-1,1]:
+			var a: int = col + (1 if side*step>0 else 0)
+			var nx: int = x+side if f==0 else x+1
+			var ny: int = y+1 if f==0 else y-side
+			var door := _t(nx,ny)==PalMaps.T_SHUT
+			if not door and (a%4!=0 or side==1):
+				continue
+			var u := .052 if side<0 else .948
+			_fbox(g,F,u-.049,u+.049,.015,1.17,0,.065,steel)
+			_fq(g,F,u-.022,u+.022,.07,1.15,.067,rim)
+			for h0 in [.04,1.075]:
+				_fbox(g,F,u-.052,u+.052,h0,h0+.085,0,.1,paint)
+		if not s.lay.arena.is_empty() and Rect2i(s.lay.arena.x,s.lay.arena.y,s.lay.arena.w,s.lay.arena.h).has_point(Vector2i(x,y)):
+			arena_bay(g,F,col,UsDeep.boss_of(s))
+			occupied=true
+			continue
+		if life<2 or taken.has(k*2+f) or h(k,914+f)>.28 or h(k-(1 if f==0 else N),914+f)<=.28:
+			continue
+		occupied=true
+		_fbox(g,F,.16,.84,.26,.85,0,.054,steel)
+		_fq(g,F,.19,.81,.29,.82,.056,dark)
+		_fq(g,F,.19,.81,.75,.82,.059,paint)
+		match reg:
+			1: # Pump isolation manifold, hand wheel and pressure gauge
+				for u in [.31,.67]:
+					g.bar(_pt(F,u,.07,.082),_pt(F,u,.60,.082),.032,Color("#93583b"))
+					for h0 in [.15,.36]:
+						_fq(g,F,u-.05,u+.05,h0,h0+.04,.118,rim)
+				_fring(g,F,.31,.56,.118,.12,.156,Color("#e0552e"),12)
+				for q in 3:
+					var a := TAU*q/3.0
+					g.bar(_pt(F,.31,.56,.108),_pt(F,.31+.13*cos(a),.56+.13*sin(a),.108),.011,paint)
+				_fring(g,F,.67,.58,.11,0,.096,Color("#ded4a8"),12)
+				g.bar(_pt(F,.67,.58,.115),_pt(F,.71,.632,.115),.006,dark)
+			2: # Civil defence ration hatch, stencilled number and missing tins
+				for q in 2:
+					var sy := .31+q*.205
+					_fbox(g,F,.19,.81,sy,sy+.025,.04,.118,rim)
+					for j in 4:
+						if h(k,1050+j+q*4)<.28: continue
+						var u := .23+j*.143
+						_fbox(g,F,u,u+.10,sy+.026,sy+.158,.055,.103,Color("#737752") if j%2 else Color("#a18159"))
+						_fq(g,F,u,u+.10,sy+.072,sy+.105,.106,Color("#d9cb91"))
+				_word(g,F,"7",.5,.755,.012,.064,dark)
+			3: # Sample bank. The final chambers have broken seals and empty slots.
+				for j in 3:
+					var u := .245+j*.18
+					var failed := level>=7 and h(k,1260+j)<.45
+					_fbox(g,F,u,u+.137,.34,.69,.055,.085,steel)
+					_fq(g,F,u+.022,u+.115,.383,.65,.087,Color("#324344") if failed else Color("#66bbae"))
+					_fq(g,F,u+.025,u+.047,.42,.64,.09,Color("#ad5332") if failed else Color("#bff7df"))
+					_fq(g,F,u+.044,u+.095,.345,.37,.092,paint)
+	return occupied
+
+## Keep the fighting floor clear. Each machine sits inside the existing wall dressing depth.
+func arena_bay(g: V3Mesh, F: Array, col: int, boss: String) -> void:
+	var black:=Color("#181e22")
+	var metal:=Color("#777b75")
+	var gold:=Color("#c49242")
+	match boss:
+		"pitboss":
+			# Flood sluice and brass counting house grille.
+			_fbox(g,F,0,1,.11,.16,0,.08,gold)
+			_fq(g,F,.06,.94,.22,.84,.021,black)
+			for i in 6:
+				var u:=.10+i*.151
+				_fbox(g,F,u,u+.044,.22,.84,.026,.08,metal if col%3 else gold)
+			if col%3==0:
+				_fring(g,F,.5,.55,.09,.22,.265,gold,16)
+				_word(g,F,"7",.50,.435,.05,.108,Color("#ffbd6b"))
+		"custodian":
+			# Paired pressure rams, vent shutters and alternating caution bands.
+			_fbox(g,F,.05,.95,.12,.87,.01,.064,black)
+			for i in 5:
+				_fbox(g,F,.21,.79,.2+i*.105,.26+i*.105,.065,.095,metal)
+			for u in [.1,.82]:
+				_fbox(g,F,u,u+.08,.06,.92,0,.107,Color("#ab5626"))
+			for i in 8:
+				_fq(g,F,i*.125,(i+1)*.125,.76,.85,.109,black if i%2 else gold)
+		"gatekeeper":
+			# Loading bay rails and blue numbered cargo bays.
+			_fbox(g,F,0,1,.19,.29,.0,.09,metal)
+			_fbox(g,F,0,1,.67,.88,.0,.09,Color("#28586e"))
+			if col%2==0:
+				_word(g,F,"67",.5,.69,.033,.096,Color("#aed3d6"))
+			else:
+				for i in 3:
+					g.bar(_pt(F,.2+.22*i,.71,.105),_pt(F,.31+.22*i,.83,.105),.025,Color("#a6c6ca"))
+		"visitor":
+			# Unlit containment coils remain physical during the blackout.
+			_fbox(g,F,.04,.96,.09,.91,0,.055,black)
+			for r in [.19,.32]:
+				_fring(g,F,.5,.5,.08,r,r+.035,Color("#73968f"),16)
+			_fring(g,F,.5,.5,.092,0,.12,Color("#604d74"),10)
+			g.bar(_pt(F,0,.5,.1),_pt(F,.33,.5,.1),.024,metal)
+			g.bar(_pt(F,.67,.5,.1),_pt(F,1,.5,.1),.024,metal)

@@ -427,6 +427,8 @@ func _on_claim_done(_c: Dictionary, R, big: String) -> void:
 
 
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST] and is_instance_valid(v3) and v3.inspector.mode:
+		v3.inspector.leave(self)
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN and account != null:
 		account.resume()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not demo and locker != null:
@@ -454,6 +456,9 @@ func _resize() -> void:
 # ---------------------------------------------------------------- input
 
 func _unhandled_input(e: InputEvent) -> void:
+	if v3 != null and v3.inspector.handle(self,e):
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventKey and e.pressed and not e.echo and menus.bind_key(e):
 		return
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ENTER, KEY_T] and net.is_online() and net.in_game and not menus.active() and not demo:   # T as in the browser
@@ -911,7 +916,11 @@ func _controls() -> Dictionary:
 	var fire := false
 	var p: Dictionary = sim.player
 	var sa: Dictionary = inp.stick_aim
-	if inp.mode == "pad":
+	if v3 != null and v3.inspector.mode:
+		mv = Vector2(mx,my).limit_length().rotated(-v3.inspector.yaw)
+		aim = v3.inspector.aim(self)
+		fire = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	elif inp.mode == "pad":
 		if inp.amag > 0.2:
 			aim = _assist(v.sdir_to_world(inp.aim.x, inp.aim.y))
 		fire = inp.fire
@@ -927,7 +936,7 @@ func _controls() -> Dictionary:
 	if fire_blocked:
 		if not fire: fire_blocked=false
 		fire=false
-	return {"move": mv, "aim": aim, "fire": fire, "pulls": mouse_pulls, "auto": inp.mode == "touch" or (inp.mode == "mouse" and not mouse_seen)}
+	return {"move": mv, "aim": aim, "fire": fire, "pulls": mouse_pulls, "auto": (v3 == null or not v3.inspector.mode) and (inp.mode == "touch" or (inp.mode == "mouse" and not mouse_seen))}
 
 
 ## the camera follows you; once you're out (evacuated), it watches a teammate still in the fight
@@ -965,6 +974,8 @@ func _assist(d: Vector2) -> Vector2:
 # ---------------------------------------------------------------- frame
 
 func _process(dt: float) -> void:
+	if v3 != null and v3.inspector.mode and not v3.inspector.allowed(self):
+		v3.inspector.leave(self)
 	inp.tick(dt, demo or menus.active() or armory_open or skills_open or (is_instance_valid(us_shop) and us_shop.merchant >= 0) or sim.game.phase == "over")
 	if demo:
 		sim.game.timer = maxf(sim.game.timer, 30.0)   # the menu's yard never raids
@@ -1018,6 +1029,8 @@ func _process(dt: float) -> void:
 		var fol: Dictionary = _cam_target()
 		v.cam_follow(fol.x, fol.y, sh, sim.height_at(fol.x, fol.y))
 	if v3 != null:
+		if v3.inspector.mode and not v3.inspector.allowed(self):
+			v3.inspector.leave(self)
 		v3.frame(dt)
 	else:
 		_sync_ground()
@@ -1033,6 +1046,8 @@ func _process(dt: float) -> void:
 	ui_layer.queue_redraw()
 	panel_layer.queue_redraw()
 	var want := Input.MOUSE_MODE_HIDDEN if not demo and not menus.active() and inp.mode == "mouse" and sim.game.phase != "over" and not sim.game.paused and not armory_open and not skills_open and not (is_instance_valid(us_shop) and us_shop.merchant >= 0) and sim.player.alive else Input.MOUSE_MODE_VISIBLE
+	if v3 != null and v3.inspector.mode:
+		want = Input.MOUSE_MODE_CAPTURED
 	if Input.mouse_mode != want and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = want
 
@@ -1231,6 +1246,8 @@ func mixc(a: String, b: String, t: float) -> Color:
 # ---------------------------------------------------------------- the scene
 
 func _draw() -> void:
+	if v3 != null and v3.inspector.mode:
+		return
 	var t_draw := Time.get_ticks_usec()
 	if v3 != null and v3.visible:
 		v3.paint_labels()   # the world is the 3D view's; its labels and the cosmetic particles draw here
@@ -1562,6 +1579,9 @@ func _paint_glow(layer: CanvasItem) -> void:
 
 ## storm streaks, nameplates, floating text, prompts, the crosshair, edge arrows, then the HUD
 func _paint_ui(layer: CanvasItem) -> void:
+	if v3 != null and v3.inspector.mode:
+		v3.inspector.hud(self,layer)
+		return
 	cv = layer
 	var u := v.u
 	inp.buttons.clear()
@@ -2968,6 +2988,10 @@ func _update_light(dt: float) -> void:
 		light[key] += (T[key] - light[key]) * k
 	var warm: float = light.warm
 	var shade := Color((light.r + warm * 428) / 255.0, (light.g + warm * 214) / 255.0, light.b / 255.0, light.L + warm * 0.57)
+	# The preview lights the scene directly. Remove the second orange wash
+	# without changing the darkness threshold, reveal holes or 2D path.
+	if v3 != null and v3.on and v3.use_yard_light():
+		shade = shade.lerp(Color(0.07, 0.105, 0.17, 0.105), clampf(warm / 0.07, 0.0, 1.0))
 	var holes := PackedVector4Array()
 	if light.L > 0.25:
 		var TW2 := v.TW2

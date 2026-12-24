@@ -25,6 +25,7 @@ var m   # main.gd
 var sim: Sim
 var lib: ArtLibrary
 var cam: Camera3D
+var inspector := preload("res://scripts/view3d/yard_camera.gd").new()
 var sun: DirectionalLight3D
 var env: Environment
 var actors: V3Actors
@@ -94,6 +95,9 @@ func at(x: float, y: float, z: float = 0.0) -> Vector3:
 
 ## the camera that shows what iso_view shows: same centre, same scale (and so the same shake and zoom)
 func sync_camera() -> void:
+	if inspector.mode:
+		inspector.place(self)
+		return
 	var v: IsoView = m.v
 	var k := v.TW2 * SQ2   # screen pixels per unit across the screen
 	cam.size = v.H / k
@@ -103,6 +107,8 @@ func sync_camera() -> void:
 
 ## where a 3D point lands on screen (what iso() gives for ground points)
 func screen_of(p: Vector3) -> Vector2:
+	if inspector.mode:
+		return cam.unproject_position(p)
 	var v: IsoView = m.v
 	return Vector2((p.x - p.z) * v.TW2 + v.cam_x, (p.x + p.z) * v.TH2 + v.cam_y - p.y / PXV * v.u)
 
@@ -121,6 +127,8 @@ func _frame(dt: float) -> void:
 	if not visible:
 		return
 	sync_camera()
+	if inspector.mode:
+		inspector.update_model(self,dt)
 	_light(dt)
 	if sim.casino():   # the neon signs and slot screens glow on the 2D glow layer, as in the 2D
 		CasinoView.items(m)
@@ -147,6 +155,8 @@ func events(list: Array) -> void:
 	for e in list:
 		match e.k:
 			"flash":
+				if sim.understrip() and is_instance_valid(world.tunnels):
+					world.tunnels.combat_flash(e)
 				actors.on_flash(e)
 				fx.on_flash(e)
 			"sfx":
@@ -171,8 +181,29 @@ func _light(_dt: float) -> void:
 	env.ambient_light_energy = AMBIENT
 	var tilt := lerpf(-1.0, -0.6, warm)   # golden hour: a lower sun and longer shadows
 	sun.basis = Basis.looking_at(Vector3(0.42, tilt, -0.62), Vector3.UP)
-	sun.shadow_enabled = Quality3D.shadows > 0
+	# Keep the original stage clock, night visibility and camera. A cool sky
+	# separates shaded wood and leaves from the sunlit clearing at golden hour.
+	if use_yard_light():
+		var day := 1.0 - smoothstep(0.20, 0.7, float(L.L))
+		var direction := Vector3(0.42, tilt, -0.62).lerp(Vector3(0.88, lerpf(-1.25, -0.47, warm), -0.29), day)
+		sun.basis = Basis.looking_at(direction, Vector3.UP)
+		sun.light_color = sun.light_color.lerp(Color(1.0, 0.97, 0.91).lerp(Color(1.0, 0.83, 0.63), warm), day)
+		sun.light_energy += day * (0.10 + 0.12 * warm)
+		env.ambient_light_color = Color(0.79,0.86,1.0).lerp(Color(0.77, 0.88, 1.0), day)
+		env.ambient_light_energy += day * 0.035
+	sun.shadow_enabled = Quality3D.shadows > 0 and not inspector.underground
 	fill.light_energy = 0.9
+	if inspector.underground:
+		var brightness := clampf(float(m.settings.data.get("usBright",0))/3.0,0.0,1.0)
+
+		sun.light_energy=.16+.27*brightness
+		env.ambient_light_color=Color("#b1c5cc")
+		env.ambient_light_energy=.24+.21*brightness
+		fill.light_energy=.45
+
+
+func use_yard_light() -> bool:
+	return sim.map_id == "yard" and not sim.is_frost() and sim.pvp() == ""
 
 
 ## the world's labels in 3D mode, on the main canvas under the night shade (as the 2D draws them in the scene):

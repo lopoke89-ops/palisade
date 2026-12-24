@@ -122,8 +122,11 @@ func build(g: V3Mesh) -> void:
 				_stack(g, F, 0.35, vh(int(F[0].x), 0, 1))
 			F = _want(g, "supply stacks", 1, 2, cy, 2)
 			if not F.is_empty():
-				_stack(g, F, 0.2, vh(0, int(F[0].z), 2))
-				_stack(g, F, 1.1, vh(0, int(F[0].z), 3))
+				if S.forts != null:
+					_supply(g,F)
+				else:
+					_stack(g, F, 0.2, vh(0, int(F[0].z), 2))
+					_stack(g, F, 1.1, vh(0, int(F[0].z), 3))
 			F = _want(g, "fence repair", 0, 1, cx - 5.0, 2)
 			if not F.is_empty():
 				_repair(g, F)
@@ -177,8 +180,47 @@ func build(g: V3Mesh) -> void:
 
 # ---------------------------------------------------------------- the pieces (u along the fence, d away from it)
 
-## a repair bench: a top on four legs, a vice, a toolbox, a plank waiting; a rack of tools behind it
+## Supplies sit outside the fence in the existing reserved strip.
+func _supply(g: V3Mesh, F: Array) -> void:
+	var steel := Color("#323c3b")
+	var wood := Color("#896340")
+	for q in 7:
+		var u := .08+q*.18
+		_box(g,F,u,u+.155,.12,.94,.015,.085,wood)
+	for q in 3:
+		var u := [.13,.69,.37][q] as float
+		var y := .086 if q<2 else .406
+		_box(g,F,u,u+.53,.23,.81,y,y+.32,Color("#616540"))
+		for off in [.06,.42]:
+			_box(g,F,u+off,u+off+.046,.216,.825,y,y+.33,steel)
+		_box(g,F,u+.21,u+.31,.20,.23,y+.16,y+.22,Color("#d5ac53"))
+	for q in 2:
+		var p := _p(F,1.61,.28+q*.44,0)
+		g.prism(p.x,p.z,.19,p.y,p.y+.49,Color("#834630"),steel,12)
+		for h in [.09,.37]:
+			g.prism(p.x,p.z,.202,p.y+h,p.y+h+.04,steel,steel,12)
+	for u in [.12,1.22]:
+		_post(g,F,u,.89,.06,1.15,.024,wood)
+		g.bar(_p(F,u,.89,1.14),_p(F,.67,.8,.97),.012,steel)
+
+
 func _bench(g: V3Mesh, F: Array) -> void:
+	if S.V.use_yard_light():
+		var steel := Color("#353c3e")
+		var bulb := _p(F, 0.25, 0.43, 1.02)
+		_post(g, F, 0.25, 0.88, 0.76, 1.13, 0.017, steel)
+		g.bar(_p(F, 0.25, 0.88, 1.13), bulb, 0.016, steel)
+		g.prism(bulb.x, bulb.z, 0.115, 0.92, 1.02, steel, steel, 10, 0.04)
+		var glow := Color(1.0, 0.76, 0.39, 0.08)
+		g.prism(bulb.x, bulb.z, 0.08, 0.88, 0.92, glow, glow, 10)
+		var lamp := OmniLight3D.new()
+		lamp.position = bulb - Vector3.UP * 0.22
+		lamp.light_color = Color(1.0, 0.57, 0.22)
+		lamp.light_energy = 1.3
+		lamp.omni_range = 2.6
+		lamp.omni_attenuation = 1.4
+		lamp.light_cull_mask = 1
+		S.map_root.add_child(lamp)
 	var wood := Color("#6a5236")
 	_box(g, F, 0.2, 1.7, 0.3, 0.72, 0.3, 0.34, wood)
 	for q in [[0.24, 0.34], [1.62, 0.34], [0.24, 0.66], [1.62, 0.66]]:

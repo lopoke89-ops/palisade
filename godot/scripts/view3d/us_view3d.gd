@@ -36,6 +36,152 @@ var water: MeshInstance3D
 var reg := 1   # the region: 1 the Flood Tunnels, 2 Shelter 7, 3 Area 67
 var tags: Dictionary = {}   # wall tile -> its graffiti (built once, shown while the wall stands full height)
 var dress: UsDress   # the set dressing: pieces on the walls (in their paint), on the cover tiles and flat on the floor
+const FINISH := preload("res://shaders/v3/understrip_finish.gdshader")
+static var atlas: Texture2D
+var upgraded := false
+var pools: Array[OmniLight3D] = []
+var sources: Array[int] = []
+var lamp_cell := Vector2i(-1,-1)
+var roof: MeshInstance3D
+var flashes: Array[OmniLight3D] = []
+var flash_slot := 0
+
+func combat_flash(e: Dictionary) -> void:
+	if flashes.is_empty() or PalSettings.reduce_motion or not near(e.x,e.y,1.5):
+		return
+	var lamp:=flashes[flash_slot]
+	flash_slot=(flash_slot+1)%flashes.size()
+	var muzzle: bool=e.get("muzzle",false)
+	lamp.position=Vector3(e.x,.58 if muzzle else .42,e.y)
+	lamp.omni_range=clampf(e.r*1.45,1.55,4.2)
+	lamp.light_color=Color("#ffd08c") if muzzle else Color("#ff8538")
+	lamp.set_meta("start",world.sim.game.time)
+	lamp.set_meta("life",clampf(e.life,.07,.35))
+	lamp.set_meta("power",1.6 if muzzle else 3.0)
+	lamp.visible=true
+
+func ceiling(s) -> void:
+	var g:=V3Mesh.new()
+	for j in s.N:
+		for i in s.N:
+			if s.terr[j*s.N+i]==PalMaps.T_CONC: continue
+			var panel:=Color("#353f40") if (i+j)%2==0 else Color("#303637")
+			g.quad(Vector3(i,2.05,j),Vector3(i+1,2.05,j),Vector3(i+1,2.05,j+1),Vector3(i,2.05,j+1),panel)
+			if j%3==0:
+				casing(g,i+.5,j+.06,1,.12,1.92,.12,STEEL)
+			if i%4==0:
+				g.bar(Vector3(i+.18,1.88,j),Vector3(i+.18,1.88,j+1),.044,Color("#78523b"))
+			if j%3==0 and i%5==0:
+				casing(g,i+.5,j+.06,.55,.115,1.904,.017,Color("#99a8a4"))
+	roof=mesh(g,material())
+	roof.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Wisps share the existing transparent effects surface. No new particle nodes or random draws.
+func atmosphere(hz: V3Mesh, s: Sim, t: float) -> void:
+	if PalSettings.reduce_motion or Quality3D.life < 2: return
+	var cam: Camera3D=world.V.cam
+	var right:=cam.basis.x
+	var up:=cam.basis.y
+	var tint:=Color(["#99bbbb","#c4a77d","#80b5cd"][reg-1])
+	for j in sources.size():
+		var lamp:=pools[j]
+		if not lamp.visible or lamp.light_energy<.2: continue
+		for i in 9:
+			var phase:=t*.39+i*5.13+sources[j]
+			var h:=fposmod(phase,1.25)
+			var center:=lamp.position+Vector3(sin(phase*1.7)*.54,h-.86,cos(phase)*.54)
+			var c:=tint
+			c.a=.52*sin(h*PI/1.25)
+			hz.tri(center-right*.005,center+right*.005,center+up*.012,c)
+		# Vapour dissipates before it reaches the lamp head.
+		for i in 3:
+			var a:=fposmod(t*.28+i*.33+float(j)*.73,1.0)
+			var p:=lamp.position+Vector3(.24*sin(t*.8+i),-.84+a*.85,.25)
+			var c:=tint
+			c.a=.115*sin(a*PI)
+			for k in 8:
+				var angle:=TAU*k/8.0
+				var u:=right*(.15+a*.32)
+				var v:=up*(.055+a*.12)
+				hz.tri(p,p+u*cos(angle)+v*sin(angle),p+u*cos(angle+PI/4)+v*sin(angle+PI/4),c)
+				hz.cols[hz.cols.size()-1]=Color(c,0)
+				hz.cols[hz.cols.size()-2]=Color(c,0)
+
+func arena_trim(g: V3Mesh, s: Sim, x: int, y: int) -> void:
+	var room: Dictionary=s.lay.arena
+	if room.is_empty(): return
+	var i: int=x-room.x
+	var j: int=y-room.y
+	if i<1 or j<1 or i>=room.w-1 or j>=room.h-1: return
+	var boss:=UsDeep.boss_of(s)
+	var col: Color={"pitboss":Color("#997744"),"custodian":Color("#bb6530"),"gatekeeper":Color("#548695"),"visitor":Color("#78688d")}[boss]
+	for axis in 2:
+		var k: int=i if axis==0 else j
+		var span: int=room.w if axis==0 else room.h
+		if k!=1 and k!=span-2: continue
+		var normal:=Vector3.RIGHT if axis==0 else Vector3.BACK
+		var along:=Vector3.BACK if axis==0 else Vector3.RIGHT
+		var p:=Vector3(x+.5,.006,y+.5)+normal*(.32 if k>1 else -.32)
+		flat_line(g,p-along*.50,p+along*.50,.038,col)
+		for q in 4:
+			var a:=p+along*(q*.24-.4)
+			flat_line(g,a,a+normal*(.25 if k==1 else -.25)+along*.1,.019,col)
+
+func finish(wall: bool) -> Material:
+	if not upgraded:
+		return material()
+	var mat := ShaderMaterial.new()
+	mat.shader = FINISH
+	mat.set_shader_parameter("finishes",atlas)
+	mat.set_shader_parameter("region",float(reg-1))
+	mat.set_shader_parameter("wall",wall)
+	return mat
+
+func fixture(g: V3Mesh, x: float, z: float) -> void:
+	var iron := Color("#303c3f")
+	var rim := Color(["#996039","#bf823d","#95adb4"][reg-1])
+	g.prism(x,z,.17,0,.12,iron,rim,8)
+	g.prism(x,z,.068,.12,.94,iron,iron,8)
+	g.prism(x,z,.16,.93,1.0,iron,rim,8)
+	g.prism(x,z,.18,1.24,1.32,rim,iron,8,.105)
+	for a in 4:
+		var v := Vector3(x+.115*cos(a*PI/2),1,z+.115*sin(a*PI/2))
+		g.bar(v,v+Vector3.UP*.25,.014,iron)
+
+func lamp_frame(s, glow: V3Mesh) -> void:
+	var cell := Vector2i(int(s.player.x),int(s.player.y))
+	if lamp_cell != cell:
+		lamp_cell = cell
+		sources.clear()
+		var distances: Array[float] = []
+		for i in s.lay.lamps.size():
+			var at = s.lay.lamps[i]
+			var dist := Vector2(at[0],at[1]).distance_squared_to(Vector2(cell)+Vector2(.5,.5))
+			if dist > 64: continue
+			var slot := distances.bsearch(dist)
+			if slot >= pools.size(): continue
+			distances.insert(slot,dist)
+			sources.insert(slot,i)
+			if sources.size()>pools.size():
+				distances.pop_back()
+				sources.pop_back()
+	var u: Dictionary = s.game.us
+	var dark: bool = UsDeep.boss_of(s)=="visitor" and u.bossStage>0 and not u.bossDown
+	var tint := Color(["#ffc47a","#ffac59","#8ceaff"][reg-1])
+	for i in s.lay.lamps.size():
+		var at = s.lay.lamps[i]
+		if not near(at[0],at[1],1.0): continue
+		var intensity := 0.0 if dark else UsDeep.lamp_on(s,i)
+		var col := Color("#273332").lerp(tint,intensity)
+		glow.prism(at[0],at[1],.115,1.0,1.24,col,col,8)
+	for j in pools.size():
+		var lamp := pools[j]
+		lamp.visible = j<sources.size() and not dark
+		if not lamp.visible: continue
+		var at = s.lay.lamps[sources[j]]
+		lamp.position = Vector3(at[0],1.07,at[1])
+		lamp.light_color = tint
+		lamp.light_energy = 1.65*UsDeep.lamp_on(s,sources[j])
 
 func _init(w):
 	world=w
@@ -66,6 +212,24 @@ func build():
 	var glow=V3Mesh.new()
 	var flooded=V3Mesh.new()
 	reg=PalUnderstrip.PLAN[clampi(int(s.game.us.level),0,9)][0]
+	if world.m.net.mode=="solo":
+		if atlas==null:
+			atlas=load("res://art/astra/understrip.png") as Texture2D
+		upgraded=atlas!=null
+	if upgraded:
+		for i in mini(2,Quality3D.life):
+			var flash:=OmniLight3D.new()
+			flash.shadow_enabled=false
+			flash.visible=false
+			add_child(flash)
+			flashes.append(flash)
+		for i in mini(3,Quality3D.life):
+			var lamp := OmniLight3D.new()
+			lamp.omni_range=2.65
+			lamp.shadow_enabled=false
+			lamp.visible=false
+			add_child(lamp)
+			pools.append(lamp)
 	dress=UsDress.new(s)
 	for y in s.N:
 		for x in s.N:
@@ -78,7 +242,12 @@ func build():
 			var hz: int=s.lay.haz[y*s.N+x] if s.lay.has("haz") else 0
 			if reg==1 and hz==0: col=ground_col(tile,Pal.hash2(x,y))
 			else: col=reg_ground(tile,hz,x,y,Pal.hash2(x,y))
+			if upgraded and tile==PalMaps.T_GROUND and hz==0:
+				floor_mesh.anchor=Vector2(x&~1,y&~1)
 			floor_mesh.quad(Vector3(x,0,y),Vector3(x,0,y+1),Vector3(x+1,0,y+1),Vector3(x+1,0,y),col)
+			floor_mesh.anchor=Vector2(-1,-1)
+			if upgraded and tile==PalMaps.T_GROUND and hz==0 and not s.lay.arena.is_empty():
+				arena_trim(floor_mesh,s,x,y)
 			# Keep the painted floor underneath a blast door even when it starts shut.
 			if tile in [PalMaps.T_GROUND,PalMaps.T_LOW] or hz==UsDeep.HZ_BLAST:
 				if reg==1 and hz==0: ground_detail(floor_mesh,x,y,Pal.hash2(x,y))
@@ -91,13 +260,16 @@ func build():
 				props.prism(x+.5,y+.5,.12,.5,.95,Color("#142828"),Color("#142828"),8,.08)
 				props.prism(x+.5,y+.5,.42,1.3,1.42,Color("#3a444c"),Color("#4a545c"),12)
 	for p in s.lay.lamps:
+		if upgraded:
+			fixture(props,p[0],p[1])
+			continue
 		props.box(p[0]-.08,p[1]-.08,p[0]+.08,p[1]+.08,0,1.0,Color("#55574c"),Color("#343831"),Color("#343831"))
 		glow.box(p[0]-.12,p[1]-.12,p[0]+.12,p[1]+.12,1.0,1.15,Color("#ffca72"),Color("#ffca72"),Color("#ffca72"))
 	for p in s.lay.shrines: shrine_cabinet(props,p)
 	lift_plate(props,s.lay.exit)
 	for merchant in s.lay.merchants:
 		if merchant.kind!="keeper": trader(props,merchant)
-	mesh(floor_mesh,material())
+	mesh(floor_mesh,finish(false))
 	var wear=V3Mesh.new()
 	dress.floor_geo(wear)
 	if wear.size()>0: mesh(wear,material())
@@ -107,11 +279,12 @@ func build():
 	wall_instances=MultiMesh.new()
 	wall_instances.transform_format=MultiMesh.TRANSFORM_3D
 	wall_instances.use_colors=true
+	wall_instances.use_custom_data=upgraded
 	wall_instances.mesh=BoxMesh.new()
 	wall_instances.instance_count=s.N*s.N
 	wall_node=MultiMeshInstance3D.new()
 	wall_node.multimesh=wall_instances
-	wall_node.material_override=material()
+	wall_node.material_override=finish(true)
 	add_child(wall_node)
 	warning=MeshInstance3D.new()
 	warning.material_override=material(true)
@@ -139,17 +312,53 @@ func build():
 	add_child(haze)
 
 # ---------------------------------------------------------------- the pieces that never change
+const STEEL := Color("#555f60")
+const GASKET := Color("#20272a")
+const BRASS := Color("#c08b46")
+
+func casing(g: V3Mesh, x: float, z: float, w: float, d: float, y: float, h: float, col: Color) -> void:
+	g.box(x-w*.5,z-d*.5,x+w*.5,z+d*.5,y,y+h,col.lightened(.1),col,col.darkened(.23))
 
 ## a neon shrine: a dark cabinet on a plinth (the browser's 22x20 px box); its neon frame and "7" light up in frame()
 func shrine_cabinet(g: V3Mesh, p):
 	g.box(p.x-.4,p.y-.2,p.x+.4,p.y+.2,0,.08,Color("#2a2926"),Color("#1f1e1c"),Color("#1a1918"))
 	g.box(p.x-.33,p.y-.14,p.x+.33,p.y+.14,.08,.62,Color("#24231f"),Color("#1d1c1a"),Color("#171614"))
 	g.box(p.x-.36,p.y-.17,p.x+.36,p.y+.17,.62,.68,Color("#34322d"),Color("#26241f"),Color("#201e1a"))
+	if upgraded:
+		# Leave the centre clear for the live neon seven and its rest indicator.
+		for side in [-1,1]:
+			casing(g,p.x+side*.318,p.y,.046,.325,.086,.535,BRASS)
+			casing(g,p.x+side*.29,p.y,.085,.305,.68,.074,Color("#723048"))
+		casing(g,p.x,p.y,.51,.29,.68,.064,Color("#74314e"))
+		casing(g,p.x,p.y,.41,.18,.744,.01,BRASS)
+		casing(g,p.x,p.y+.183,.55,.065,.08,.045,STEEL)
+		for q in 3:
+			casing(g,p.x-.12+q*.12,p.y+.19,.061,.042,.126,.016,Color("#d7906c"))
+		for q in 4:
+			casing(g,p.x+.334,p.y,.012,.14,.21+q*.069,.028,STEEL)
 
 ## the lift: a steel deck the size of its hold ring's middle, hazard stripes on the edge, a post at each corner
 func lift_plate(g: V3Mesh, e):
 	var x=e[0]
 	var y=e[1]
+	if upgraded:
+		# Corner pistons and the two rear guide rails stay inside the old ring.
+		for side in [-1,1]:
+			for edge in [-1,1]:
+				var a: float = x+side*.8
+				var b: float = y+edge*.8
+				casing(g,a,b,.19,.19,.02,.10,GASKET)
+				g.prism(a,b,.083,.12,.43,STEEL,BRASS,8)
+				g.prism(a,b,.09,.39,.45,BRASS,BRASS,8)
+			casing(g,x+side*.8,y-.8,.125,.125,.96,.43,STEEL)
+			casing(g,x+side*.8,y-.8,.18,.18,1.39,.065,BRASS)
+			g.bar(Vector3(x+side*.8,.7,y-.8),Vector3(x,.16,y-.8),.024,STEEL)
+		casing(g,x,y-.8,1.65,.12,1.29,.11,STEEL)
+		casing(g,x,y-.73,.53,.035,1.305,.078,BRASS)
+		casing(g,x-.79,y+.8,.24,.16,.96,.17,GASKET)
+		casing(g,x-.79,y+.8,.17,.11,1.13,.016,Color("#76bcb0"))
+		for q in 7:
+			casing(g,x-.66+.22*q,y,.023,1.48,.035,.009,STEEL)
 	g.box(x-.85,y-.85,x+.85,y+.85,0,.03,Color("#3d4240"),Color("#2c302e"),Color("#262a28"))
 	for i in 6:   # the deck's grating
 		var k=-.65+i*.26
@@ -187,7 +396,26 @@ func trader(g: V3Mesh, m):
 		g.box(x-.14,y-.14,x+.14,y+.14,.86,.88,c.call("hat"),c.call("hat"),c.call("hat"))   # brim
 		g.box(x-.08,y-.08,x+.08,y+.08,.88,1.02,c.call("hat"),c.call("hat"),c.call("hat").lightened(.06))
 	if m.kind=="collector":
+		if upgraded:
+			casing(g,x+.24,y,.24,.18,.015,.29,Color("#522c25"))
+			casing(g,x+.24,y,.255,.19,.28,.035,BRASS)
+			casing(g,x+.24,y,.095,.04,.315,.047,GASKET)
 		g.box(x-.04,y+.085,x+.04,y+.095,.66,.7,Color("#c42a3a"),Color("#c42a3a"),Color("#c42a3a"))   # the red bow tie
+		return
+	if upgraded:
+		# Fold-out trade case in the original mat footprint.
+		var body := Color("#676747") if m.kind=="lift" else Color("#724739")
+		casing(g,x,y+.32,.64,.2,.015,.235,body)
+		casing(g,x,y+.32,.66,.21,.25,.042,GASKET)
+		for side in [-1,1]:
+			casing(g,x+.23*side,y+.32,.037,.215,.01,.255,STEEL)
+		casing(g,x,y+.43,.087,.02,.17,.08,BRASS)
+		for q in 3:
+			var u: float=x-.21+.126*q
+			g.prism(u,y+.32,.047,.292,.43,Color(["#995f43","#70855e","#516f7a"][q]),BRASS,8)
+			g.prism(u,y+.32,.031,.43,.454,STEEL,STEEL,8)
+		casing(g,x+.176,y+.32,.16,.135,.293,.117,STEEL)
+		casing(g,x+.176,y+.32,.112,.09,.41,.01,Color("#88b8ad"))
 		return
 	g.box(x-.32,y+.22,x+.32,y+.42,0,.03,Color("#3a2a20"),Color("#2c2018"),Color("#241a12"))   # the mat, and what's on it
 	for i in 4:
@@ -203,7 +431,9 @@ func walls(s):
 	var N: int=s.N
 	var vis: Array=world.vis
 	var low := {}
+	var perspective: bool=world.V.inspector.underground
 	for p in s.players.values():
+		if perspective: break
 		if not (p.alive or p.downed): continue
 		for y in range(maxi(0,floori(p.y-1.5)),mini(N-1,ceili(p.y+2.25))+1):
 			for x in range(maxi(0,floori(p.x-1.5)),mini(N-1,ceili(p.x+2.25))+1):
@@ -214,7 +444,7 @@ func walls(s):
 	lows.sort()
 	var shut := PackedByteArray()
 	for k in doors: shut.append(s.terr[k])
-	var key := [vis[0],vis[1],vis[2],vis[3],lows,shut]
+	var key := [vis[0],vis[1],vis[2],vis[3],lows,shut,perspective]
 	if key==wall_key: return
 	wall_key=key
 	var count=0
@@ -224,13 +454,15 @@ func walls(s):
 			var k=y*N+x
 			var is_shut: bool=s.terr[k]==PalMaps.T_SHUT
 			if not is_shut and conc[k]==0: continue
-			var height=.28 if low.has(k) else 1.25
+			var height=2.06 if perspective else (.28 if low.has(k) else 1.25)
 			wall_instances.set_instance_transform(count,Transform3D(Basis.from_scale(Vector3(1,height,1)),Vector3(x+.5,height*.5,y+.5)))
 			var wc=wall_c
 			if is_shut:
 				var hz2: int=s.lay.haz[k] if has_haz else 0
 				wc=C_BLAST if hz2==UsDeep.HZ_BLAST else (C_GATE if gate.has(k) else C_SHUT)
 			wall_instances.set_instance_color(count,wc)
+			if upgraded:
+				wall_instances.set_instance_custom_data(count,Color(0 if is_shut else 1,0,0))
 			count+=1
 	wall_instances.visible_instance_count=count
 	# the paint, a mesh per chunk: a chunk is rebuilt when its part on screen or its lowered walls change
@@ -296,11 +528,20 @@ static func tinted(g: V3Mesh, shape: V3Mesh, from: int, n: int, col: Color, shad
 
 func frame():
 	var s=world.sim
+	var perspective: bool=world.V.inspector.underground
+	if perspective and roof==null: ceiling(s)
+	if roof!=null: roof.visible=perspective
 	walls(s)
 	if water!=null: water.visible=s.flood_on
 	var U=s.game.us
 	var t: float=s.game.time
+	for lamp in flashes:
+		if not lamp.visible: continue
+		var strength:=1.0-clampf((t-float(lamp.get_meta("start")))/float(lamp.get_meta("life")),0,1)
+		lamp.light_energy=strength*strength*float(lamp.get_meta("power"))
+		lamp.visible=strength>0 and not PalSettings.reduce_motion
 	var g=V3Mesh.new()   # unshaded: neon, rings, flames, telegraphs
+	if upgraded: lamp_frame(s,g)
 	var lv=V3Mesh.new()   # shaded props
 	for n in s.lay.shrines.size():
 		if near(s.lay.shrines[n].x,s.lay.shrines[n].y,1.0): shrine_neon(g,s.lay.shrines[n],n,U,t)
@@ -346,6 +587,7 @@ func frame():
 			var side=Vector2(e.lx-e.x,e.ly-e.y).normalized().orthogonal()*.6
 			g.quad(Vector3(e.x+side.x,.04,e.y+side.y),Vector3(e.lx+side.x,.04,e.ly+side.y),Vector3(e.lx-side.x,.04,e.ly-side.y),Vector3(e.x-side.x,.04,e.y-side.y),col)
 	var hz=V3Mesh.new()
+	if upgraded: atmosphere(hz,s,t)
 	deep(g,hz,lv,s,U,t)
 	dress.frame(g,t,self)
 	if int(world.m.settings.data.get("usBright",0))>=3: bright_marks(g,s)
@@ -424,6 +666,19 @@ static func arc(g: V3Mesh, cx: float, cy: float, R: float, w: float, a0: float, 
 ## a strongbox: a wooden chest with iron bands and a brass latch (the browser's box, WH*.38 tall), gone once opened
 func chest(g: V3Mesh, k):
 	var h=V3.WALL_H*.38
+	if upgraded:
+		var coat := Color(["#985d39","#73784d","#658596"][reg-1])
+		casing(g,k.x,k.y,.60,.40,0,h*.62,coat)
+		casing(g,k.x,k.y,.63,.435,h*.62,.024,GASKET)
+		casing(g,k.x,k.y,.615,.42,h*.62+.024,h*.38-.024,coat)
+		for side in [-1,1]:
+			casing(g,k.x+.225*side,k.y,.05,.445,.005,h,STEEL)
+			casing(g,k.x+.225*side,k.y+.224,.056,.019,.105,.096,BRASS)
+			casing(g,k.x+.307*side,k.y,.021,.175,.082,.048,GASKET)
+		casing(g,k.x,k.y,.25,.16,h,.008,GASKET)
+		casing(g,k.x,k.y,.145,.036,h+.009,.023,BRASS)
+		casing(g,k.x,k.y+.226,.073,.015,.122,.057,Color("#ebbd48"))
+		return
 	g.box(k.x-.3,k.y-.2,k.x+.3,k.y+.2,0,h*.62,Color("#7a5a30"),Color("#5a4224"),Color("#4a361c"))
 	g.box(k.x-.32,k.y-.22,k.x+.32,k.y+.22,h*.62,h,Color("#86643a"),Color("#634a28"),Color("#523d20"))   # the lid
 	for bx in [-.2,.2]:
@@ -707,6 +962,7 @@ func wall_face(g: V3Mesh, x: int, y: int, k: int):
 	if reg==3:   # growth up the lab wall
 		face_line(g,L,[[.2,.2],[.28,.42],[.38,.62],[.5,.8]],.018,Color("#5aa050"),.001)
 	dress.wall_geo(g,x,y,k)
+	if upgraded and dress.service_bay(g,x,y,k): return
 	if reg!=1 or dress.mute.has(k): return
 	var v=tag_of(k)
 	if v==1:   # a bubble tag: a fat pink loop with a cyan outline and a highlight
