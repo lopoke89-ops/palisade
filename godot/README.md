@@ -215,6 +215,7 @@ The menus, the online lobby and the Locker use the 3D model library (the private
   - Animated skins: the models are still, so their motion is added. The Galaxy's stars, the Holo's colour bands and the gold skins' glitter are a shader over the body (`shaders/v3/skin_fx.gdshader`, laid on in `ArtLibrary.build`). Outfit auras and glowing ground rings are the 2D's own drawing (`CosFx.paint_aura`, `Wardrobe.ground_glow`) at each person's feet: in a game over the 3D view, and on the menus' stage with the ground part under the crew.
   - The world (`v3_world.gd`, `v3_scenery.gd`): every map's ground and terrain, walls in one MultiMesh, props, the forest and fence, the city and the casino, built from the 2D's own numbers and colours; see-through by the 2D rules.
   - Effects (`v3_fx.gd`): the library's tracer rounds with their profile ribbons, the kill-effect models with the approved motion, particles, fire, things in flight.
+  - No stalls mid-raid (`v3_warm.gd`): the first frame of a match builds every raider, the run's bosses, the players' tracers and kill effects, and draws each once out of sight, beside a lamp and away from one, solid and see-through. Otherwise the first of each would load its model and build its shaders in the middle of the fight. The first match shows a short loading card. Anything new a raid can bring on belongs in its lists.
   - Settings › GRAPHICS sets its quality. QUALITY LOW / MEDIUM / HIGH picks a preset of the knobs in `scripts/view3d/quality3d.gd`: shadows, effects density, draw margin, animation rates, MSAA and effect caps. RENDER SCALE (50–100%) draws the 3D smaller and stretches it to fit, leaving the HUD sharp. They are kept in Settings data `gfx3d` and apply at once, in the menus or in a game.
 - **Without the models:** if `palisade_art/` is missing (or `models3d` is off), the menus fall back to the painted backgrounds and the game to the 2D drawing.
 
@@ -280,6 +281,7 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 --resolution 1600x900 
 xvfb-run -a godot --path godot --rendering-driver opengl3 --resolution 1600x900 --script res://tests/hud_shot.gd -- /tmp/h   # the whole HUD (phase box, tip, kit, key bar, banners, kill feed, boss bars, chat, NEXT LIFE AS) against the browser's own boxes (tests/hud_ref.json; tests/hud_ref.js makes it from a served site)
 godot --headless --path godot --script res://tests/music_test.gd         # which track each screen and mode plays
 godot --headless --path godot --script res://tests/sfx_test.gd           # what the effects sound like: left, right, distance, the limiter
+godot --headless --fixed-fps 60 --path godot --script res://tests/warm3d_test.gd   # a raid's models are ready before it starts: nothing new loads in the fight
 godot --headless --path godot --script res://tests/social_test.gd        # friends, invites, open games (against a stand-in server)
 ```
 

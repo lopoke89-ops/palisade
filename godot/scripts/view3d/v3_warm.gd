@@ -1,0 +1,247 @@
+class_name V3Warm
+extends RefCounted
+## What a raid brings on, built and drawn once while the match loads, so the first of each doesn't stall the frame it
+## turns up in. Three things used to land mid-raid, in the one frame that first needed them:
+## - a raider's or boss's model: loaded, its pieces merged, its texture arrays built (V3Actors._take);
+## - the shaders of a material's first draw. The Compatibility renderer builds a shader when something is first drawn
+##   with it, then once more for each way it's lit: beside a lamp and away from one are two programs;
+## - the see-through copies a body, a kill effect or a stealthed soldier fades out with (V3Actors.fade).
+## So each is drawn far under size beside a lamp and away from every lamp, solid and faded, with
+## RenderingServer.force_draw(false): nothing of it reaches the screen. It all happens in the frame that builds the map,
+## which is a load anyway. Only reads the sim, and never its random numbers.
+
+const V3 = preload("res://scripts/view3d/view3d.gd")
+const RAID_FX := ["rocket", "shell", "slab", "charge", "sack", "weapon:frag", "weapon:molotov"]
+const TINY := 0.01
+const ENDLESS_WAVES := 15   # an endless run's bosses come round again after this many raids
+
+var V   # View3D
+var sim: Sim
+var done := {}   # everything drawn so far, by look; a second match only draws what's new
+var lit := []   # the quality settings `done` was drawn at: they change the shaders
+var ran := []   # the match and settings of the last run
+var last_us := 0   # how long the last run took
+var last_new: Array = []   # and what it drew
+
+
+func _init(view) -> void:
+	V = view
+	sim = view.sim
+
+
+## the raiders and bosses this run can bring on, as V3Actors names them
+func cast() -> Array:
+	var out: Array = []
+	for t in V3Actors.RAIDERS:
+		out.append("enemy:" + t)
+	var bosses := {}
+	var waves := ENDLESS_WAVES if is_inf(sim.game.waves) else int(sim.game.waves)
+	for w in range(1, waves + 1):
+		bosses[sim.boss_of(w)] = true
+		if sim.boss_of(w) != "" and sim.N > 16:
+			bosses[sim.boss_partner(w)] = true
+	if sim.has_mod("bossrush") or sim.has_mod("nightmare"):
+		for b in sim.map_def.bosses:
+			bosses[b] = true
+	if sim.game.mode == "blitz":
+		for b in Sim.BLITZ.order:
+			bosses[b] = true
+	bosses.erase("")
+	for b in bosses:
+		out.append("enemy:" + str(b))
+	return out.filter(func(cid): return V.lib.has(cid))
+
+
+func _now() -> Array:
+	return [Quality3D.shadows, Quality3D.msaa]
+
+
+## a raid whose things aren't drawn yet: a new match or map, or other quality settings
+func due() -> bool:
+	return ran != [V.m.game_n, sim.map_id, sim.N, _now()] and not (V.m.demo or sim.pvp() != "" or sim.casino() or sim.understrip())
+
+
+## a loading card, up from here to the frame's own draw. Drawn at once and by hand, as the frame that loads never gets
+## to draw it. Only for the first match (or new settings): later ones have next to nothing left to do.
+func cover() -> void:
+	if lit == _now() or DisplayServer.get_name() == "headless":
+		return
+	var vp: Viewport = V.m.get_viewport()
+	var size := vp.get_visible_rect().size
+	var u := size.y / 720.0
+	var cv := RenderingServer.canvas_create()
+	var item := RenderingServer.canvas_item_create()
+	var glow := RenderingServer.canvas_item_create()   # the 2D glows' own shader, first drawn with a raid's first flash
+	RenderingServer.viewport_attach_canvas(vp.get_viewport_rid(), cv)
+	RenderingServer.viewport_set_canvas_stacking(vp.get_viewport_rid(), cv, 1000, 0)
+	RenderingServer.canvas_item_set_parent(glow, cv)
+	RenderingServer.canvas_item_set_material(glow, V.m.glow_layer.material.get_rid())
+	RenderingServer.canvas_item_add_circle(glow, size * 0.5, 2.0, Color.WHITE)
+	V.m.glow_tex.draw_rect(glow, Rect2(size * 0.5, Vector2.ONE), false)
+	RenderingServer.canvas_item_set_parent(item, cv)
+	RenderingServer.canvas_item_add_rect(item, Rect2(Vector2.ZERO, size), Color("#14120f"))
+	V.m.font.draw_string(item, Vector2(0, size.y * 0.5), "GETTING THE RAID READY", HORIZONTAL_ALIGNMENT_CENTER, size.x, int(22 * u), Color("#dcd2ba"))
+	vp.disable_3d = true
+	RenderingServer.force_draw(true)
+	vp.disable_3d = false
+	RenderingServer.free_rid(item)
+	RenderingServer.free_rid(glow)
+	RenderingServer.free_rid(cv)
+
+
+## called once a map is built, between the people's update and the effects' (which refills the batches used here)
+func run() -> void:
+	last_us = 0
+	last_new = []
+	ran = [V.m.game_n, sim.map_id, sim.N, _now()]
+	var t0 := Time.get_ticks_usec()
+	if _now() != lit:
+		done.clear()
+		lit = _now()
+	var spots := _spots()
+	var A: V3Actors = V.actors
+	var F: V3Fx = V.fx
+	var bodies: Array = []   # [node, its transform, was it visible, does it ever fade]
+	var give_back: Array = []   # Callables that put things back
+	for cid in cast():
+		if _new(cid):
+			var n := A._take(cid, A._id_model(cid)[1])
+			if n != null:
+				bodies.append([n, n.transform, true, true])
+				give_back.append(A._park.bind(n, cid))
+	for k in A.recs:   # those already standing there: everyone's soldier, with what they'll hold, and Delgado
+		var r: Dictionary = A.recs[k]
+		if not _new("rec|" + str(r.mkey)):
+			continue
+		bodies.append([r.node, r.node.transform, r.node.visible, r.kind == "player"])
+		for nm in ["frag", "molotov", "rocket"]:
+			var held := A._prop(r, nm)
+			if held != null:
+				give_back.append(held.set_visible.bind(held.visible))
+				held.visible = true
+	for kind in RAID_FX:
+		if _new("fx|" + kind):
+			var n := F._prop("warm_" + kind, kind)   # freed by the effects' own update: nothing asks for it again
+			bodies.append([n, n.transform, true, false])
+	var trails := {"std": true}
+	for p in sim.players.values():
+		trails[str(p.get("trail", "std"))] = true
+	for key in trails:
+		if _new("trail|" + key):
+			var id := -1 - bodies.size()
+			var n := F._bullet_node(id, key)
+			if n != null:
+				bodies.append([n, n.transform, true, false])
+				give_back.append(F._park_bullet.bind(id))
+	for p in sim.players.values():
+		var fx := str(p.get("kfx", "none"))
+		if fx != "none" and _new("kill|" + fx):
+			F.kill_effect(p.x, p.y, fx)
+			if not F.kills.is_empty() and F.kills.back().key == fx:
+				var kf: Dictionary = F.kills.pop_back()
+				bodies.append([kf.node, kf.node.transform, true, true])
+				give_back.append(F._park_kill.bind(kf))
+	var loose: Array = []
+	if _new("walls"):   # a wall on its own (the walls standing are one batch), and the build ghost
+		var wall := MultiMeshInstance3D.new()
+		wall.multimesh = MultiMesh.new()
+		wall.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		wall.multimesh.use_custom_data = true
+		wall.multimesh.mesh = V.world.wall_mm.mesh
+		wall.multimesh.instance_count = 1
+		wall.material_override = V.world.mat_wall
+		var ghost := MeshInstance3D.new()
+		ghost.mesh = F._mesh("slab")
+		ghost.material_override = V.world.ghost_mat
+		ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		loose = [wall, ghost]
+		for n in loose:
+			V.add_child(n)
+			bodies.append([n, n.transform, true, false])
+	if bodies.is_empty():
+		return
+	V.cam.force_update_transform()
+	for alpha in [1.0, 0.5]:
+		for b in bodies:
+			b[0].visible = alpha == 1.0 or b[3]
+			if b[3]:
+				_fade(b[0], alpha)
+		for at in spots:
+			for b in bodies:
+				_put(b[0], Transform3D(Basis.from_scale(Vector3.ONE * TINY), at))
+			_effects(F, at)
+			RenderingServer.force_draw(false)
+	for b in bodies:
+		if b[3]:
+			_fade(b[0], 1.0)
+		b[0].visible = b[2]
+		b[0].transform = b[1]
+	for back in give_back:
+		back.call()
+	for n in loose:
+		n.queue_free()
+	last_us = Time.get_ticks_usec() - t0
+
+
+func _new(key: String) -> bool:
+	if done.has(key):
+		return false
+	done[key] = true
+	last_new.append(key)
+	return true
+
+
+## where to draw: beside a lamp on screen (when the map has one) and at the point on screen furthest from them all
+func _spots() -> Array:
+	var lamps: Array = V.world.map_root.find_children("*", "OmniLight3D", true, false).filter(func(l): return not l.is_queued_for_deletion())
+	var vis: Array = V.world.vis
+	var out: Array = []
+	for l in lamps:
+		l.force_update_transform()
+		var at := Vector3(l.position.x, 0.0, l.position.z)
+		if out.is_empty() and V.cam.is_position_in_frustum(at):
+			out.append(at)
+	var best := -1.0
+	var far := Vector3.ZERO
+	for j in range(vis[2], vis[3] + 1):
+		for i in range(vis[0], vis[1] + 1):
+			var at := Vector3(i + 0.5, 0.0, j + 0.5)
+			if not V.cam.is_position_in_frustum(at):
+				continue
+			var d := 1e6
+			for l in lamps:
+				d = minf(d, at.distance_to(l.position) - l.omni_range)
+			if d > best:
+				best = d
+				far = at
+	if best > 0.0:
+		out.append(far)
+	if out.is_empty():   # a window too small to hold one square: the models are still worth loading
+		out.append(Vector3(vis[0] + vis[1] + 1, 0.0, vis[2] + vis[3] + 1) * 0.5)
+	return out
+
+
+func _put(n: Node3D, xf: Transform3D) -> void:
+	n.transform = xf
+	for g in ArtLibrary._all(n):   # now, not at the end of the frame
+		if g is VisualInstance3D:
+			g.force_update_transform()
+
+
+func _fade(n: Node3D, alpha: float) -> void:
+	for g in ArtLibrary._all(n):
+		if g is GeometryInstance3D:
+			V3Actors.fade(g, alpha)
+
+
+## one of each particle, ribbon and ground mark there
+func _effects(F: V3Fx, at: Vector3) -> void:
+	for q in [[F.mm_sq, F.buf_sq], [F.mm_smoke, F.buf_smoke], [F.mm_add, F.buf_add]]:
+		q[1].clear()
+		F._q(q[1], at, TINY, Color.WHITE)
+		F._commit_mm(q[0], q[1])
+		q[0].get_aabb()   # has the renderer move the batch now: left to the draw, it's lit as where it last was
+	for im in [F.rib, F.rib_mix, F.decal]:
+		var v := [PackedVector3Array(), PackedColorArray()]
+		F._tri(v, at, at + Vector3(TINY, 0, 0), at + Vector3(0, 0, TINY), Color.WHITE, Color.WHITE, Color.WHITE)
+		F._commit_imm(im, v)
