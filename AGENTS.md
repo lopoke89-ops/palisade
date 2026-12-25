@@ -1,0 +1,21 @@
+# Read this first
+
+**Work on the Godot build, not the browser game.** This is the owner's instruction for every agent on this project.
+
+- The Godot game is in `godot/`. Put new features, fixes, graphics and sound there.
+- Leave the browser game alone unless the owner asks for a browser change: `index.html`, `sw.js`, the audio files in
+  the repository root, `dev/src/` and `dev/build.py`.
+- If a task doesn't say which build it means, it means Godot.
+- `main` serves the live browser game. Don't push to it or merge into it without the owner's OK.
+
+## Where to start
+
+- Start from `codex/graphics-overhaul`, which has the newest Godot work, and push to a new branch of your own.
+- On that branch, `godot/README.md` covers setup, running and tests, and `dev/art/astra/README.md` covers the art sources.
+- Quick check: `godot --headless --path godot --script res://tests/sim_test.gd` (exit 0 = pass).
+- `godot/tests/account_live.gd` makes a real account on the live server. Don't run it as a routine test.
+
+## Open Godot work
+
+- Yard raids have single-frame hitches of up to about 170 ms.
+- The first and third person views have no vertical aiming or headshots, no building and no multiplayer.
