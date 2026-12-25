@@ -1054,6 +1054,8 @@ func _process(dt: float) -> void:
 
 
 func _drain_events() -> void:
+	# left and right follow the camera; the usual view is itself turned 45 degrees
+	audio.facing = v3.inspector.yaw - PI / 4.0 if v3 != null and v3.inspector.mode else 0.0
 	if v3 != null:
 		v3.events(sim.events)
 	for e in sim.events:

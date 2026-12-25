@@ -245,13 +245,13 @@ In the 2D drawing (without the models), raiders, bosses and Delgado use the brow
 
 ## Sound
 
-- **Recorded effects:** the 36 sounds in `sfx/recorded.json` (guns, blasts, impacts, building, water, rock) are the browser's recordings.
+- **Recorded effects:** the 37 sounds in `sfx/recorded.json` (guns, blasts, impacts, building, footsteps, water, rock) are the browser's recordings.
   - Most have several takes (`ar.wav`, `ar_2.wav`, ...). A random one plays, never the same twice running.
   - To change one, see [`dev/audio/sfx/README.md`](../dev/audio/sfx/README.md), then run `python dev/audio/sfx/prepare_sfx.py desktop`.
 - **Other effects:** the rest of `sfx/*.wav` are the browser's synth recipes, rendered by `tools/render_sfx.gd` with the Web Audio formulas.
   It leaves the recorded ones alone.
 - **Left and right:** each player has its own bus with a low-pass and a panner, so a sound comes from the side of the screen it happens on.
-  A view that can turn must set `PalAudio.facing` to its yaw, or left and right stay those of the usual view.
+  The first and third person views set `PalAudio.facing` (camera yaw minus 45 degrees, as the usual view is already turned), in `main.gd`.
 - **How effects play:**
   - They are stored at half level for headroom and played back at the browser's mix, through a limiter on the `Sfx` bus.
   - The browser's rules carry over: distance falloff, the low-pass muffle for each wall in between, and the voice limits.
