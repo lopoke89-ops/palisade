@@ -20,6 +20,8 @@ file has loaded or if it can't be.
 
 - **Louder or quieter:** edit its numbers in `gains.json`, then `python dev/audio/sfx/prepare_sfx.py pack` and `python dev/build.py`.
 - **Your own recording:** replace `clips/<name>_<n>.flac` (48 kHz mono, starting right on the hit), then the same two commands.
+- **The desktop game** has its own copies: `python dev/audio/sfx/prepare_sfx.py desktop` writes them to `godot/sfx`. It only fills names
+  the desktop game already has, so run it again when a new one (such as `step`) arrives there.
 - **A different mix:** download the packs below, each unpacked into a folder with the name in the first column, edit
   `recipes()`, run `prepare_sfx.py design <that folder>`, then the same two commands. `design` rewrites every clip and `gains.json`.
 

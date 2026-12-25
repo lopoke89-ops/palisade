@@ -2,6 +2,7 @@
 
   python dev/audio/sfx/prepare_sfx.py design <raw>   raw recordings -> clips/<name>_<n>.flac   (only to change a sound's mix)
   python dev/audio/sfx/prepare_sfx.py pack           clips/*.flac   -> ../sfx.m4a, ../sfx.ogg, sfx-map.json   (then dev/build.py)
+  python dev/audio/sfx/prepare_sfx.py desktop        clips/*.flac   -> godot/sfx/*.wav, recorded.json
 
 <raw> holds one folder per pack in PACKS, with the pack's archive unpacked inside it. Every source is CC0 (see README.md).
 All the clips travel in one file: a short beep at MARK seconds, then the clips end to end. Browsers disagree by up to ~50 ms
@@ -168,7 +169,19 @@ def pack():
         subprocess.run([FF,'-v','error','-y',*base,*enc,os.path.join(HERE,'..','sfx.'+ext)],input=x.tobytes(),check=True)
     json.dump({'mark':MARK,'s':m},open(HERE+'/sfx-map.json','w'),separators=(',',':'));print('%.1f s'%(len(x)/SR),{e:os.path.getsize(os.path.join(HERE,'..','sfx.'+e)) for e in('m4a','ogg')})
 
+def desktop():
+    # the desktop game's copies: <name>.wav, <name>_2.wav, ... at half level (PalAudio.HEADROOM). Only names it already has
+    gains=json.load(open(HERE+'/gains.json'));dst=os.path.join(HERE,'..','..','..','godot','sfx');done={};left=[]
+    for name,gs in gains.items():
+        if not os.path.exists(f'{dst}/{name}.wav'):left.append(name);continue
+        for f in glob.glob(f'{dst}/{name}_[0-9]*.wav'):os.remove(f)
+        for n,g in enumerate(gs,1):
+            subprocess.run([FF,'-v','error','-y','-i',f'{CLIPS}/{name}_{n}.flac','-af',f'volume={g*.5:.4f}','-ar','44100','-c:a','pcm_s16le','-map_metadata','-1','-fflags','+bitexact','-flags:a','+bitexact',f'{dst}/{name}{"" if n==1 else "_%d"%n}.wav'],check=True)
+        done[name]=len(gs)
+    json.dump(done,open(dst+'/recorded.json','w'),indent=0,sort_keys=True);print(len(done),'sounds,',sum(done.values()),'takes; not in the desktop game:',left)
+
 if __name__=='__main__':
     if sys.argv[1:2]==['design'] and len(sys.argv)==3:design(sys.argv[2])
     elif sys.argv[1:]==['pack']:pack()
+    elif sys.argv[1:]==['desktop']:desktop()
     else:sys.exit(__doc__)
