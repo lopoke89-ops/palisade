@@ -17,5 +17,6 @@
 
 ## Open Godot work
 
-- Yard raids have single-frame hitches of up to about 170 ms.
 - The first and third person views have no vertical aiming or headshots, no building and no multiplayer.
+
+Done: the Yard raid stutter was fixed on 2026-12-25 (`godot/scripts/view3d/v3_warm.gd`). Don't redo it.
