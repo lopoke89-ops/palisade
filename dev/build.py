@@ -14,6 +14,9 @@ for _kit in sorted(f for f in os.listdir(f'{DEV}/data/understrip') if f.startswi
     _mark=f"/*@@US_KIT_R{_kit[7:-5]}@@*/null"
     assert _mark in src,f'{_kit} has no {_mark} in the game script'
     src=src.replace(_mark,json.dumps(json.load(open(f'{DEV}/data/understrip/{_kit}',encoding='utf-8')),separators=(',',':')),1)
+# v0.12.6: where each recorded effect sits in sfx.m4a / sfx.ogg (dev/audio/sfx/prepare_sfx.py writes the list and both files)
+assert '/*@@SFX_MAP@@*/null' in src,'no SFX_MAP mark in the game script'
+src=src.replace('/*@@SFX_MAP@@*/null',open(f'{DEV}/audio/sfx/sfx-map.json',encoding='utf-8').read(),1)
 relay_config=json.load(open(os.environ.get('PALISADE_RELAY_CONFIG') or f'{DEV}/render/client.json',encoding='utf-8'))
 src=src.replace('(()=>{','(()=>{\nglobalThis.PALISADE_RELAY='+json.dumps(relay_config,separators=(',',':'))+';\n',1)
 head='''<!doctype html>
@@ -45,7 +48,7 @@ src=head+src.replace('<script>\n(()=>{','<script>window.PEER_SRC=\'peerjs.min.js
 src=src.replace('</style>\n','</style>\n</head>\n<body>\n',1)
 src=src.replace('\n</html>\n','\n</body>\n</html>\n')
 # music: each file name carries its content hash, so a new track reaches players instead of the cached old one
-MUSIC_FILES=['between_raids','main_menu','raid_attitude','raid_cool','raid_express','final_blitz','results',*(f'casino_{n}' for n in range(1,12))]   # v0.10.1: the casino playlist
+MUSIC_FILES=['between_raids','main_menu','raid_attitude','raid_cool','raid_express','final_blitz','results',*(f'casino_{n}' for n in range(1,12)),'sfx']   # v0.10.1: the casino playlist; v0.12.6: the recorded effects, one file
 # Only obsolete generated release files are removed; original masters are preserved.
 for old in ('locker.m4a','locker.ogg','raid.m4a','raid.ogg'):
     p=os.path.join(SITE,old)

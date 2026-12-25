@@ -29,6 +29,7 @@ dev/
   assemble.py           joins src/ back into one file (build.py uses it)
   build.py              builds the site into the repo root
   audio/                music, AAC (.m4a) and Opus (.ogg)
+  audio/sfx/            the recorded sound effects: takes, mixing script, sources
   vendor/               PeerJS 1.5.5 and the two fonts (bundled so builds work offline)
   test/                 tests (suite.txt lists them; run_all.sh / run_suite.js run them)
   supabase/schema.sql   restore script for the server (tables, rules, functions, case data)

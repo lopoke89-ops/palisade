@@ -1,5 +1,22 @@
 # PALISADE project status
 
+## v0.12.6: real sound effects, placed left and right (branch, not merged)
+
+- **Real recordings.** 38 sounds (109 takes) are now mixed from recordings instead of synthesized: every gun, reloads, blasts,
+  bullets on wood / brick / metal, building, footsteps, water, rock, electricity. All sources are CC0; the list, the mixes and how
+  to change one are in [`dev/audio/sfx/README.md`](audio/sfx/README.md). Warning cues, menus, the casino, tracers and kill effects
+  stay as they were.
+- **Left and right.** Every sound in the world, warning cues included, comes from the side of the screen it happens on (`sfxPan` in
+  `03-audio.js`). Your own shots stay in the middle. A recorded sound far away is also duller, on top of the walls that already muffled it.
+- **A limiter** before the speakers, so a big fight doesn't crackle. Quiet sound is unchanged.
+- **Fixed:** the Understrip boss's sidearm played a sound that didn't exist (`pistol`), so it was silent.
+- **Cost:** one more download on the first tap (about 1 MB), cached for offline play; about 13 MB of memory once decoded (6.5 MB on
+  consoles). Until it's in, or if it fails, the synthesized sounds play. No protocol change (`yard-31`): players on both versions can
+  play together.
+- **Checks:** `sfx_recorded.js` (in `suite.txt`) reads the actual output: sides, middle, distance, peak level, both formats, the
+  fallback. The mix was balanced by measurement, not by ear, so it still needs a listen.
+- **Not included:** the desktop (Godot) game keeps its old `.wav` effects.
+
 ## December 3: Xbox recognised without "Xbox" in the user agent, no touch, less memory ([PR #41](https://github.com/lopoke89-ops/palisade/pull/41))
 
 On a Series S, Edge closed the page (`SBOX_FATAL_MEMORY_EXCEEDED`) and still showed the touch sticks, so its user agent

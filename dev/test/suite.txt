@@ -50,6 +50,7 @@ menu_music_start       music menu
 
 # Music
 reel_music             music smoke
+sfx_recorded           music combat smoke
 music_routing          music
 v086                   music
 casino_music           music casino

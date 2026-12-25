@@ -1,11 +1,46 @@
 /* ================= audio ================= */
 let AC=null,master=null,NB=null;const lastS={},voiceT=[],MUF=[];
-function muffle(wb){if(!MUF[wb]){const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=9000*Math.pow(.22,wb)+200;lp.connect(master);MUF[wb]=lp}return MUF[wb]}
+// shared low-pass filters: by walls in between (wb), and for recorded sounds by distance too (far 0-2: air dulls a far-off shot)
+function muffle(wb,far=0){const k=wb*3+far;if(!MUF[k]){const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=Math.min(wb?9000*Math.pow(.22,wb)+200:2e4,[2e4,4200,2200][far]);lp.connect(master);MUF[k]=lp}return MUF[k]}
 function initAudio(){
   if(AC){if(AC.state==='suspended')AC.resume();return}
-  try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.55*cfg.volume;master.connect(AC.destination);
+  try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.55*cfg.volume;
+    // v0.12.6: a limiter in front of the speakers: a big fight gets dense instead of crackling. Quiet sound passes at
+    // the level it always had (LIM_TRIM undoes the gain the browser's compressor adds by itself)
+    const lim=AC.createDynamicsCompressor(),tr=AC.createGain();lim.threshold.value=-4;lim.knee.value=4;lim.ratio.value=16;lim.attack.value=.002;lim.release.value=.15;tr.gain.value=LIM_TRIM;
+    master.connect(lim);lim.connect(tr);tr.connect(AC.destination);
     NB=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=rnd()*2-1}catch(e){AC=null}
+  smpLoad();
 }
+const LIM_TRIM=.839;
+// the formats this browser can play, and a decode that also works on older Safari (callbacks, no promise)
+const audioCan=list=>{const A=document.createElement('audio');return list.filter(u=>/\.m4a/.test(u)?A.canPlayType('audio/mp4; codecs="mp4a.40.2"'):A.canPlayType('audio/ogg; codecs="opus"'))};
+const audioDecode=a=>{const D=musDecoder();return new Promise((ok,no)=>{const q=D.decodeAudioData(a,ok,no);if(q&&q.catch)q.catch(no)})};
+/* ---- v0.12.6 recorded effects: real guns, blasts, wood, stone, metal, water (all public domain: dev/audio/sfx/README.md).
+   Every take of every sound is in one file, fetched on the first tap. SFX_MAP (written into the page by build.py from
+   dev/audio/sfx/sfx-map.json) lists each sound's takes as [start, length, gain]. Until the file is in, or if it can't be
+   loaded, sfx() plays the synthesized version. Warning cues (siren, horn, lock, beep...), menus, the casino, tracers and kill
+   effects have no recording on purpose: they are signals and styles, not things in the world. */
+const SFX_MAP=/*@@SFX_MAP@@*/null,SFX_SRC=['sfx.m4a','sfx.ogg'];
+const smp={buf:null,loading:false,shift:0,last:{},live:0};
+function smpLoad(){
+  if(!AC||!SFX_MAP||smp.buf||smp.loading)return;smp.loading=true;
+  audioCan(SFX_SRC).reduce((pr,u)=>pr.catch(()=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(audioDecode)),Promise.reject()).then(b=>{
+    // the file opens with a beep at SFX_MAP.mark: where it lands says how far this browser's decoder shifted everything
+    const d=b.getChannelData(0),n=Math.min(d.length,b.sampleRate*.3);let i=0;while(i<n&&Math.abs(d[i])<.3)i++;
+    smp.shift=i<n?i/b.sampleRate-SFX_MAP.mark:0;smp.buf=b;smp.loading=false},()=>{smp.loading=false;setTimeout(smpLoad,30000)});
+}
+// one take of a recorded sound, never the same take twice in a row, each a touch different in pitch and level. False: no recording
+function smpPlay(dest,t,name){
+  const L=smp.buf&&SFX_MAP.s[name];if(!L)return false;
+  let i=Math.floor(rnd()*L.length);if(i===smp.last[name])i=(i+1)%L.length;smp.last[name]=i;
+  const [at,len,g]=L[i],s=AC.createBufferSource(),gn=AC.createGain();s.buffer=smp.buf;s.playbackRate.value=.965+rnd()*.07;gn.gain.value=g*(.9+rnd()*.2);
+  s.connect(gn);gn.connect(dest);smp.live++;s.onended=()=>{smp.live--;gn.disconnect();if(dest!==master)dest.disconnect()};
+  s.start(t,Math.max(0,at+smp.shift),len);return true;
+}
+// where a sound sits between your ears, -.7 (left) to .7 (right), by where it is on the screen: the view is turned 45 degrees,
+// so screen-right is +x -y. Close to you it stays near the middle; straight up or down the screen is the middle too.
+const sfxPan=(dx,dy)=>.7*(dx-dy)*Math.SQRT1_2/Math.hypot(dx,dy,3);
 /* ---- music. Each track is loaded the first time it's needed, looped with no gap (Web Audio, not an <audio> tag),
    faded in and out. Only the track this part of the game can play stays decoded (a decoded minute of music is
    ~20 MB), so only the track needed by the current screen or phase stays decoded.
@@ -56,9 +91,8 @@ function musMono(b){if(b.numberOfChannels<2)return b;try{const m=new AudioBuffer
 function musicLoad(k){
   if(mus.bufs[k]||mus.loading[k]||performance.now()-(mus.failAt[k]||-1e9)<30000||!AC)return;
   const ctl=new AbortController();mus.loading[k]=ctl;
-  const A=document.createElement('audio'),can=u=>/\.m4a/.test(u)?A.canPlayType('audio/mp4; codecs="mp4a.40.2"'):A.canPlayType('audio/ogg; codecs="opus"');
-  const list=MUSIC[k].src.filter(u=>can(u)),get=u=>fetch(u,{signal:ctl.signal}).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
-    .then(a=>{if(ctl.signal.aborted||!musicKeep(k))throw 0;const D=musDecoder();return new Promise((ok,no)=>{const q=D.decodeAudioData(a,ok,no);if(q&&q.catch)q.catch(no)})});
+  const list=audioCan(MUSIC[k].src),get=u=>fetch(u,{signal:ctl.signal}).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
+    .then(a=>{if(ctl.signal.aborted||!musicKeep(k))throw 0;return audioDecode(a)});
   list.reduce((pr,u)=>pr.catch(()=>{if(ctl.signal.aborted)throw 0;return get(u)}),Promise.reject())
     .then(b=>{delete mus.loading[k];if(musicKeep(k))mus.bufs[k]=LOWMEM?musMono(b):b},()=>{delete mus.loading[k];if(!ctl.signal.aborted)mus.failAt[k]=performance.now()});
 }
@@ -166,11 +200,17 @@ function sfx(name,x,y,noRec,ui){
   let dest=master;
   if(x!==undefined&&player){
     const d=Math.hypot(x-player.x,y-player.y),v=1/(1+d*.2);if(v<.07)return;   // too far to hear
+    const real=!!(smp.buf&&SFX_MAP.s[name]);if(real&&smp.live>=36&&v<.4)return;   // recordings ring longer: far-off ones give way first
     const gn=AC.createGain();gn.gain.value=v;
     // walls in between muffle it: one shared filter per wall count instead of a new filter for every sound
-    const wb=d>1.2?Math.min(3,wallsBetween(x,y,player.x,player.y)):0;
-    gn.connect(wb?muffle(wb):master);dest=gn;
+    const wb=d>1.2?Math.min(3,wallsBetween(x,y,player.x,player.y)):0,far=real?d>16?2:d>7?1:0:0,out=wb||far?muffle(wb,far):master;
+    // v0.12.6: left or right of you. A browser without the panner (Safari before 14.1) keeps the middle. The panner puts a
+    // centred sound at .71 in each ear, so SQRT2 keeps it as loud as an unpanned one
+    const pan=sfxPan(x-player.x,y-player.y);
+    if(Math.abs(pan)>.02&&AC.createStereoPanner){const pn=AC.createStereoPanner();pn.pan.value=pan;gn.gain.value=v*Math.SQRT2;gn.connect(pn);pn.connect(out)}else gn.connect(out);
+    dest=gn;
   }
+  if(smpPlay(dest,t,name))return;
   switch(name){
     case'ar':nz(dest,t,.07,'highpass',900,.7,.5);osc(dest,t,.08,'triangle',150,.45,50);break;
     case'sniper':nz(dest,t,.2,'bandpass',700,.6,.8,200);osc(dest,t,.25,'sine',95,.7,35);nz(dest,t+.05,.4,'lowpass',400,.5,.2);break;
@@ -238,7 +278,7 @@ function sfx(name,x,y,noRec,ui){
     case'kx_shockwave':osc(dest,t,.3,'sine',70,.12,35);osc(dest,t,.2,'sawtooth',880,.03,220);nz(dest,t,.08,'bandpass',2500,2,.08);break;
     case'kx_bubbles':for(let k=0;k<6;k++)osc(dest,t+k*.055,.07,'sine',600+k*180+rnd()*60,.05,1400+k*120);[1568,2093,2637].forEach((f,i)=>osc(dest,t+.34+i*.07,.35,'sine',f,.04));break;
     case'smg':nz(dest,t,.05,'highpass',1400,.7,.35);osc(dest,t,.05,'square',180,.1,70);break;
-    case'rifle':nz(dest,t,.09,'bandpass',1300,.8,.5);osc(dest,t,.1,'square',110,.16,45);break;
+    case'rifle':case'pistol':nz(dest,t,.09,'bandpass',1300,.8,.5);osc(dest,t,.1,'square',110,.16,45);break;
     case'hit0':nz(dest,t,.08,'lowpass',520,1,.7);osc(dest,t,.07,'sine',190,.45,85);break;
     case'hit1':nz(dest,t,.12,'bandpass',2300,1.3,.55,800);break;
     case'hit2':osc(dest,t,.55,'sine',1230,.16);osc(dest,t,.42,'sine',1870,.09);osc(dest,t,.3,'sine',2930,.05);nz(dest,t,.03,'highpass',4200,.4,.3);break;
