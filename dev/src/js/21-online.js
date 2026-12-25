@@ -498,7 +498,7 @@ function replayFx(list){
     case's':sfx(e[1],e[2]===null?undefined:e[2],e[3]===null?undefined:e[3],true);break;
     case'f':flt(e[1],e[2],e[3],e[4]);break;
     case'k':addShake(e[1],e[2],e[3]);break;
-    case'h':flashes.push({x:e[1],y:e[2],r:e[3],muzzle:!!e[4],life:e[5],max:e[5],visual:cosmeticPoint(e[6],2)});break;
+    case'h':flashes.push({x:e[1],y:e[2],r:e[3],muzzle:!!e[4],life:e[5],max:e[5],visual:cosmeticPoint(e[6],2)});if(e[4]&&!e[6])shotKick(e[1],e[2]);break;
     case't':toast(e[1],e[2]);break;
     case'p':if(e[1]===myId)feel(e[2]);break;
     case'd':guestFall(e[1],e[2],e[3],e[4]);break;   // v0.12.7: a raider falls

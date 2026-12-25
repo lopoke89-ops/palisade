@@ -55,7 +55,8 @@ const Q = 'peerhost=127.0.0.1&peerport=9000&peerpath=/&debug=1';
   await H.click('[data-go=multi]'); await H.fill('#mName', 'Host'); await H.click('#hostBtn'); await H.waitForSelector('#pg-lobby:not([hidden])'); const code = await H.textContent('#lCode');
   await G.click('[data-go=multi]'); await G.fill('#mName', 'Guest'); await G.fill('#mCode', code); await G.click('#joinBtn'); await G.waitForSelector('#pg-lobby:not([hidden])');
   await H.waitForFunction(() => __pal.NET.roster.length === 2); await H.evaluate(() => __pal.lobbyReadyAll()); await H.click('#lStart'); await synced(H, G);
-  await G.evaluate(() => { window.S = { marks: [], fell: 0, hold: 0 }; let last = null; const f = () => { const m = __pal.hitMk; if (m && m !== last) { S.marks.push(m.k); last = m } S.fell = Math.max(S.fell, __pal.fallen.length); S.hold = Math.max(S.hold, __pal.holdT); requestAnimationFrame(f) }; f() });
+  // everyone who fell, counted as they fall: the first can have faded before the second goes down
+  for (const x of [H, G]) await x.evaluate(() => { window.S = { marks: [], fell: 0, hold: 0 }; let last = null; const seen = new Set(), f = () => { const m = __pal.hitMk; if (m && m !== last) { S.marks.push(m.k); last = m } for (const q of __pal.fallen) seen.add(q); S.fell = seen.size; S.hold = Math.max(S.hold, __pal.holdT); requestAnimationFrame(f) }; f() });
   await H.evaluate(raider => { const P = __pal; P.startRaid(); P.game.queue.length = 0; P.enemies.length = 0; for (const q of P.players.values()) q.max = q.hp = 99999; const g = P.players.get('g1');
     for (let k = 0; k < 3; k++) P.enemies.push(Object.assign({}, raider, { id: 7001 + k, x: g.x + 1.5 + k * .4, y: g.y + .8 * k - .8, hp: 60, max: 60 })) }, raider);
   await G.waitForFunction(() => __pal.enemies.length === 3);
@@ -64,7 +65,7 @@ const Q = 'peerhost=127.0.0.1&peerport=9000&peerpath=/&debug=1';
   await H.evaluate(() => { const P = __pal; P.hurtEnemy(P.enemies[0], 999, 'g1') }); await G.waitForFunction(() => S.marks.length === 2 && S.fell === 1);
   await H.evaluate(() => { const P = __pal; P.hurtEnemy(P.enemies.find(e => !e.dead), 999, 'host') }); await G.waitForFunction(() => S.fell === 2);
   await G.waitForTimeout(300);
-  const net = { guest: await G.evaluate(() => ({ ...S, foes: __pal.enemies.map(e => e.id), kills: __pal.player.kills })), host: await H.evaluate(() => ({ fell: __pal.fallen.length, mark: __pal.hitMk && __pal.hitMk.k, foes: __pal.enemies.map(e => e.id) })) };
+  const net = { guest: await G.evaluate(() => ({ ...S, foes: __pal.enemies.map(e => e.id), kills: __pal.player.kills })), host: await H.evaluate(() => ({ fell: S.fell, mark: __pal.hitMk && __pal.hitMk.k, foes: __pal.enemies.map(e => e.id) })) };
   console.log('online:', JSON.stringify(net));
   assert.deepEqual(net.guest.marks, ['h', 'k'], "the guest is marked for the guest's hits only"); assert.equal(net.guest.hold, 0, 'the clock never stops online');
   assert.deepEqual(net.guest.foes, [7003]); assert.deepEqual(net.host.foes, [7003]); assert.equal(net.guest.kills, 1); assert.equal(net.host.fell, 2);

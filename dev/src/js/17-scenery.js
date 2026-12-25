@@ -304,8 +304,8 @@ const ECOL={rifle:'#d65a3a',gren:'#e2b436',breach:'#ff8a5a',shield:'#9aa4ae',med
 // how a raider or boss is dressed right now (v0.12.7: also painted once more when he falls)
 function raiderLook(e){
   if(e.type==='boss'){const B=BOSSES[e.boss],I=bossInfo(e.boss),rf=B.raft&&e.raft!==false,kb=bossBase(e.boss);
-    return Object.assign({aim:e.aim,walk:rf?0:e.walk,flash:e.flash>0,hp:e.hp/e.max,big:B.big||1.45,tag:I.name,tagCol:I.col,winterSt:e.st,swing:kb==='butcher'&&e.st<5?e.st|0:e.boss==='bluebutcher'&&e.st===5?1:0},I.look)}
-  return Object.assign({aim:e.aim,walk:e.walk,flash:e.flash>0,hp:e.hp/e.max},game.us?usLook(e.type,LOOK[e.type]||LOOK.rifle):LOOK[e.type]||LOOK.rifle,{satchel:e.type==='breach'&&!e.planted},e.type==='shield'?{big:1.1,shieldWear:1-(e.shieldHitsLeft??RIOT_SHIELD_HITS)/(e.shieldHitsMax||RIOT_SHIELD_HITS),...(e.shieldBroken?{weapon:'pistol'}:{})}:null);
+    return Object.assign({aim:e.aim,walk:rf?0:e.walk,flash:e.flash>0,hp:e.hp/e.max,big:B.big||1.45,tag:I.name,tagCol:I.col,winterSt:e.st,...(rf?null:footwork(e)),swing:kb==='butcher'&&e.st<5?e.st|0:e.boss==='bluebutcher'&&e.st===5?1:0},I.look)}
+  return Object.assign({aim:e.aim,...footwork(e),flash:e.flash>0,hp:e.hp/e.max},game.us?usLook(e.type,LOOK[e.type]||LOOK.rifle):LOOK[e.type]||LOOK.rifle,{satchel:e.type==='breach'&&!e.planted},e.type==='shield'?{big:1.1,shieldWear:1-(e.shieldHitsLeft??RIOT_SHIELD_HITS)/(e.shieldHitsMax||RIOT_SHIELD_HITS),...(e.shieldBroken?{weapon:'pistol'}:{})}:null);
 }
 function itemEnemy(e){const j=joltPx(e);if(!j){drawEnemy(e);return}g.save();g.translate(j[0],j[1]);drawEnemy(e);g.restore()}   // v0.12.7: a hit knocks him back a few pixels
 function drawEnemy(e){
@@ -337,7 +337,7 @@ function drawMound(e){const c=iso(e.x,e.y),sw=e.st===4?1.35+Math.sin(game.time*4
   g.save();g.translate(c[0],c[1]);g.scale(sw,sw);oval(0,1*u,18*u,7*u,'rgba(0,0,0,.35)');
   for(let k=0;k<7;k++){const a=k/7*Math.PI*2+t*.3,r=(8+hash(k,e.id)*5)*u;oval(Math.cos(a)*r,Math.sin(a)*r*.45-2*u,(5+hash(k+3,e.id)*3)*u,(3+hash(k+5,e.id)*2)*u,k%2?'#5a4838':'#4a3a2c')}
   oval(0,-4*u,9*u,5*u,'#6b5642');g.restore()}
-function itemQM(q){drawPerson(q.x,q.y,Object.assign({aim:q.aim,walk:q.walk,flash:q.flash>0},QM_LOOK))}   // v0.9.9: his name and health are on his nameplate
+function itemQM(q){drawPerson(q.x,q.y,Object.assign({aim:q.aim,...footwork(q),flash:q.flash>0},QM_LOOK))}   // v0.9.9: his name and health are on his nameplate
 function itemQMDown(q){drawDowned(q.x,q.y,QM_LOOK,q.revive/2,'DELGADO · DOWN')}
 // v0.11.0: the roll: the figure tucks and turns head over heels, the way it rolls (any way, not only back)
 function rollDraw(o,draw){if(!rolling(o)){draw();return}

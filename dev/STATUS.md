@@ -1,5 +1,23 @@
 # PALISADE project status
 
+## v0.12.8: raiders move like people (branch, not merged)
+
+- **Who:** everyone drawn by `drawPerson`'s own figure: raiders, the bosses drawn as people, Delgado, the casino's staff. Players keep
+  their shaded figure. Every hat, weapon and tell (shield, medic kit, lit bottle, red boonie) is where it was.
+- **Movement.** Legs have knees and step the way he is really going, while the rest of him keeps his aim, so backing away or
+  sidestepping reads as that. He leans into a run, breathes when he stands, swings his arms if he has no gun, and his own shot kicks him.
+- **Body.** Elbows and hands, a torso that narrows side-on, shading from the upper left like the walls, a neck, eyes under the brim.
+- **Picture only** (`footwork` in `16-characters.js`): worked out from where he was drawn last and kept off the raider, so guests see it
+  too, also in a room hosted by an older copy. Protocol stays `yard-31`.
+- **Cost.** More lines to draw: about 1 ms a frame more with 25 raiders on screen and 2 to 3 ms with 60, on a machine without a graphics
+  card. In a crowd (over 24) or when frames are slow, the fine shading is left out. Not measured on a phone.
+- **Checks:** `raider_motion.js` (solo, every raider and boss, and a host with a guest) is in `suite.txt`.
+  - Full suite on the minified build: 123 of 125. The two that failed, `v090_net` and `impact_feel`, checked after a fixed pause and
+    broke on a busy machine; they now wait for the event and pass three times out of three with the processor overloaded.
+  - The bartender fix came after that run; the 57 casino, combat, cosmetics and smoke tests passed again on the final code.
+- **Fixed:** the casino's bartender was drawn with only legs showing (live too): the shelves behind the bar were painted over him.
+- **Not included:** the Custodian, the Gatekeeper and the Visitor keep their simple block models; the desktop (Godot) game.
+
 ## v0.12.7: hits you can feel (branch, not merged)
 
 - **Raiders fall.** A raider who dies is knocked down the way he was hit, lies there a moment and fades, where he used to vanish.

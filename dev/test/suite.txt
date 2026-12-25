@@ -52,6 +52,7 @@ menu_music_start       music menu
 reel_music             music smoke
 sfx_recorded           music combat smoke
 impact_feel            combat host net smoke
+raider_motion          combat host net smoke
 wardrobe_workers       cosmetics presentation
 music_routing          music
 v086                   music

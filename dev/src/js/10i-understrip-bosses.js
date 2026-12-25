@@ -245,7 +245,7 @@ function usBfxDraw(pulse){const U=game.us;if(!U||!U.bfx)return;const t=game.time
 
 // ---------- the bosses' own models (the Pit Boss is the shared figure; the case's boss skins reuse these painters) ----------
 function usDrawBoss(e){if(e.boss==='custodian'){usPaintCustodian(e.x,e.y,e.aim,e.walk,game.us&&game.us.bossStage>0,e.flash>0,1.5,e.st===63);return true}
-  if(e.boss==='gatekeeper'){if(e.pilot){drawPerson(e.x,e.y,{aim:e.aim,walk:e.walk,flash:e.flash>0,hp:e.hp/e.max,big:1.1,tag:'THE PILOT',tagCol:'#7cff6b',body:'#e4e8ea',vest:'#7cff6b',pants:'#b8c0c4',head:'#a98262',helmet:'#e4e8ea',weapon:'pistol',gl:10});return true}
+  if(e.boss==='gatekeeper'){if(e.pilot){drawPerson(e.x,e.y,{aim:e.aim,...footwork(e),flash:e.flash>0,hp:e.hp/e.max,big:1.1,tag:'THE PILOT',tagCol:'#7cff6b',body:'#e4e8ea',vest:'#7cff6b',pants:'#b8c0c4',head:'#a98262',helmet:'#e4e8ea',weapon:'pistol',gl:10});return true}
     usPaintGatekeeper(e.x,e.y,e.aim,e.walk,!!e.gk2||game.us&&game.us.bossStage>0,e.flash>0,!!((e.ub|0)&1));return true}
   if(e.boss==='visitor'){usPaintVisitor(e.x,e.y,e.aim,game.time,game.us&&game.us.bossStage>0,e.flash>0,1.5);return true}
   return false}

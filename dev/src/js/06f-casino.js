@@ -159,7 +159,7 @@ function casWheelState(){const now=performance.now()/1000,idle=now*.25;
   return{rot,ball:{a:ba,r}}}
 function casWheelSpin(num,left){const key=String(num)+'|'+Math.round((performance.now()/1000-(CAS_W.dur-left))/2);
   if(CAS_W.num===num&&performance.now()/1000-CAS_W.spinAt<CAS_W.dur+6)return;CAS_W.num=num;CAS_W.spinAt=performance.now()/1000-Math.max(0,CAS_W.dur-left);CAS_W.key=key}
-function casDealer(t){const d=t.dealer;drawPerson(d.x,d.y,Object.assign({aim:d.face,walk:0,flash:false},CAS.looks[d.look]))}
+function casDealer(t){const d=t.dealer;drawPerson(d.x,d.y,Object.assign({aim:d.face,walk:0,flash:false,heave:idleHeave(d.x+d.y)},CAS.looks[d.look]))}
 // what's on a table you can see: your own table from your seat, the others from a peek while you stand near
 function casFelt(t){const v=casView(t.game);if(!v)return;const z=WH*.55,card=(x,y,c)=>{const p=iso(x,y);g.fillStyle=c===null||c===undefined?'#3a5ab0':'#f4efe4';g.fillRect(p[0]-2.4*u,p[1]-z-6*u,4.8*u,6.6*u);
     g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=.6*u;g.strokeRect(p[0]-2.4*u,p[1]-z-6*u,4.8*u,6.6*u);if(c!==null&&c!==undefined){g.fillStyle=(c%52/13|0)===1||(c%52/13|0)===2?'#c02030':'#141214';g.fillRect(p[0]-1.2*u,p[1]-z-4.5*u,2.4*u,2.4*u)}};
@@ -196,9 +196,10 @@ const PK_MULT_C=[300,90,30,15,12,6,5,6,12,15,30,90,300];
 function rlSpotC(k){const m=String(k).match(/^([a-z]+)(?::([0-9-]+))?$/);if(!m)return null;const ns=(m[2]||'').split('-').filter(Boolean).map(Number),pos=n=>n===0||n===37?[13.05,n?7.6:8.4]:[11.15+Math.floor((n-1)/3)*.15+.075,7.35+(2-(n-1)%3)*1.3/3+.21];
   if(ns.length){const ps=ns.map(pos);return[ps.reduce((a,p)=>a+p[0],0)/ps.length,ps.reduce((a,p)=>a+p[1],0)/ps.length]}
   return{red:[11.6,8.75],black:[12.1,8.75],odd:[12.5,8.75],even:[11.3,8.75],low:[11.2,8.75],high:[12.9,8.75],tl:[12.98,8]}[m[1]]||[12,8.7]}
-function casBarDraw(){for(const [i,j]of CAS.bar.back)boxR(i+.05,j+.05,i+.95,j+.7,0,WH*1.6,'#2a1a10','#3a2414','#2e1c10');
-  for(let q=0;q<9;q++){const c=iso(13.2+q*.3,.45);g.fillStyle=['#3ae08a','#d6aa46','#9a2a2a','#5ab0ff'][q%4];g.fillRect(c[0]-1*u,c[1]-WH*1.25,2*u,5*u)}
-  boxR(12.05,2.15,16,2.85,0,WH*.85,'#5a3418','#3a2212','#2e1a0e');boxR(12,2.1,16,2.9,WH*.85,WH*.06,'#d6aa46','#a8832f','#8a6a26')}
+// the shelves behind the bartender and the counter in front of him are drawn apart: as one block they hid his top half
+function casShelfDraw(){for(const [i,j]of CAS.bar.back)boxR(i+.05,j+.05,i+.95,j+.7,0,WH*1.6,'#2a1a10','#3a2414','#2e1c10');
+  for(let q=0;q<9;q++){const c=iso(13.2+q*.3,.45);g.fillStyle=['#3ae08a','#d6aa46','#9a2a2a','#5ab0ff'][q%4];g.fillRect(c[0]-1*u,c[1]-WH*1.25,2*u,5*u)}}
+function casBarDraw(){boxR(12.05,2.15,16,2.85,0,WH*.85,'#5a3418','#3a2212','#2e1a0e');boxR(12,2.1,16,2.9,WH*.85,WH*.06,'#d6aa46','#a8832f','#8a6a26')}
 function casCageDraw(){boxR(.05,13.05,2,16,0,WH*1.1,'#4a3a26','#3a2c1c','#2e2316');
   g.strokeStyle='rgba(214,170,70,.8)';g.lineWidth=1.1*u;g.beginPath();for(let q=0;q<9;q++){const a=iso(2,13.15+q*.32),h=WH*.75;g.moveTo(a[0],a[1]-WH*1.1);g.lineTo(a[0],a[1]-WH*1.1-h)}g.stroke();
   boxR(.05,13.05,2,16,WH*1.85,WH*.12,'#d6aa46','#a8832f','#8a6a26')}
@@ -210,7 +211,7 @@ function casRopes(){for(let q=0;q<5;q++)for(const y of[8.75,11.25]){const x=1.4+
 function casinoItems(){
   casGlowQ.length=0;
   CAS.machines.forEach((m,k)=>{if(m.game==='sl')ritem(m.at[0]+m.at[1]+.45,()=>casSlot(m.at[0],m.at[1],m.face,k))});   // v0.10.3: k is the cabinet (s1 = 0)
-  ritem(13+2+1.5,casBarDraw);ritem(CAS.bar.keep.x+CAS.bar.keep.y,()=>drawPerson(CAS.bar.keep.x,CAS.bar.keep.y,Object.assign({aim:{x:0,y:1},walk:0},CAS.looks.keep)));
+  ritem(CAS.bar.keep.x+CAS.bar.keep.y-.01,casShelfDraw);ritem(13+2+1.5,casBarDraw);ritem(CAS.bar.keep.x+CAS.bar.keep.y,()=>drawPerson(CAS.bar.keep.x,CAS.bar.keep.y,Object.assign({aim:{x:0,y:1},walk:0,heave:idleHeave(1)},CAS.looks.keep)));
   for(const [x,y]of CAS.bar.stools)ritem(x+y,()=>casStool(x,y));
   ritem(CAS.plinko.at[0]+CAS.plinko.at[1]+.4,casPlinko);
   ritem(1+13+2,casCageDraw);for(const [i,j]of CAS.pillars)ritem(i+j+1,()=>casPillar(i,j));ritem(12+14+1.2,casCouch);ritem(1.4+9,casRopes);
