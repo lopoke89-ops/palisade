@@ -121,6 +121,8 @@ func _init() -> void:
 	rng.seed = 1   # the noise is fixed once rendered; the browser starts each play at a random point in its noise buffer
 	var dir := "res://sfx"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	var rj = JSON.parse_string(FileAccess.get_file_as_string(dir + "/recorded.json"))
+	var recorded: Dictionary = rj if rj is Dictionary else {}
 	var all := RECIPES.duplicate()
 	all.merge(_casino())   # after the others, so their noise (one stream for every recipe, in order) stays the same
 	all.merge({"roll": [["n", 0, .24, "bandpass", 1100, .9, .2, 320], ["n", .34, .12, "lowpass", 300, 1, .32, 0]]})   # v0.11.0: the back roll (last, for the same reason)
@@ -142,6 +144,8 @@ func _init() -> void:
 				_whir(buf, L[1], L[2])
 			else:
 				_nz(buf, L[1], L[2], L[3], L[4], L[5], L[6], L[7])
+		if recorded.has(name):   # mixed to keep the noise in step for the others, but the recording stays (dev/audio/sfx)
+			continue
 		var pcm := PackedByteArray()
 		pcm.resize(n * 2)
 		for i in n:

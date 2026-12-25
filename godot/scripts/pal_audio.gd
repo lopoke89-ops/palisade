@@ -1,7 +1,7 @@
 class_name PalAudio
 extends Node
 ## Sound effects and music, as the browser plays them (dev/src/js/03-audio.js).
-## Effects are the browser's synth recipes pre-rendered by tools/render_sfx.gd; music is the browser's tracks in Ogg Vorbis.
+## Effects are the browser's: recordings (sfx/recorded.json) and synth recipes pre-rendered by tools/render_sfx.gd; music is the browser's tracks in Ogg Vorbis.
 
 const NAMES := ["ar", "rifle", "smg", "shotgun", "hit0", "hit1", "hit2", "boom", "bigboom", "bottle", "shieldhit", "medpulse", "mark",
 	"collapse", "place0", "place1", "place2", "gather", "siren", "core", "hurt", "drop", "lob", "plant", "beep", "revive", "restock",
@@ -35,7 +35,9 @@ var streams := {}
 var players: Array = []
 var last_s := {}
 var voice_t: Array = []
-var muffle_bus: Array = ["Master"]
+var voice_fx: Array = []   # [bus, low-pass, panner] of each player: walls and distance dull a sound, and it comes from its own side
+var takes := {}   # recorded sounds with more than one take
+var facing := 0.0   # how far the view is turned from the usual one (a camera's yaw), so left stays left
 var tracks := {}
 var mus_cur: AudioStreamPlayer = null
 var mus_token := ""
@@ -53,7 +55,7 @@ func _ready() -> void:
 	for n in NAMES:
 		var st = load("res://sfx/%s.wav" % n)
 		if st != null:
-			streams[n] = st
+			streams[n] = _with_takes(n, st)
 	for k in MUSIC:
 		var st = load("res://music/%s.ogg" % MUSIC[k])
 		if st != null:
@@ -64,17 +66,18 @@ func _ready() -> void:
 		if st != null:
 			st.loop = false
 			tracks[k] = st
-	# walls in between muffle a sound: one shared low-pass bus per wall count, as the browser shares one filter
-	for wb in range(1, 4):
-		var name := "Muffle%d" % wb
-		var bi := AudioServer.bus_count
-		AudioServer.add_bus(bi)
-		AudioServer.set_bus_name(bi, name)
-		AudioServer.set_bus_send(bi, "Master")
+	# effects go through a limiter (a big fight gets dense, it doesn't crackle); music doesn't. Each player has its own bus
+	var sb := _add_bus("Sfx", "Master")
+	var lim := AudioEffectHardLimiter.new()
+	lim.ceiling_db = -0.5
+	AudioServer.add_bus_effect(sb, lim)
+	for i in POOL:
+		var vb := _add_bus("Voice%d" % i, AudioServer.get_bus_name(sb))
 		var lp := AudioEffectLowPassFilter.new()
-		lp.cutoff_hz = 9000.0 * pow(0.22, wb) + 200.0
-		AudioServer.add_bus_effect(bi, lp)
-		muffle_bus.append(name)
+		var pn := AudioEffectPanner.new()
+		AudioServer.add_bus_effect(vb, lp)
+		AudioServer.add_bus_effect(vb, pn)
+		voice_fx.append([vb, lp, pn])
 	for i in POOL:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -94,6 +97,45 @@ func _ready() -> void:
 	mus_rv.dry = 1.0
 	AudioServer.add_bus_effect(mb, mus_rv)
 	mus_bus = mb
+
+
+func _add_bus(name: String, send: String) -> int:
+	var bi := AudioServer.bus_count
+	AudioServer.add_bus(bi)
+	AudioServer.set_bus_name(bi, name)
+	AudioServer.set_bus_send(bi, send)
+	return bi
+
+
+## a recorded sound has several takes (ar.wav, ar_2.wav, ...): a random one, never the same twice running, a hair up or down
+func _with_takes(name: String, first: AudioStream) -> AudioStream:
+	if not ResourceLoader.exists("res://sfx/%s_2.wav" % name):
+		return first
+	var r := AudioStreamRandomizer.new()
+	r.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
+	r.random_pitch = 1.035
+	r.random_volume_offset_db = 0.8
+	r.add_stream(-1, first)
+	var n := 2
+	while ResourceLoader.exists("res://sfx/%s_%d.wav" % [name, n]):
+		r.add_stream(-1, load("res://sfx/%s_%d.wav" % [name, n]))
+		n += 1
+	takes[name] = n - 1
+	return r
+
+
+## which side of you a sound is on, -0.7 (left) to 0.7: the browser's sfxPan. Close to you it stays near the middle
+func side(dx: float, dy: float) -> float:
+	var v := Vector2(dx, dy).rotated(facing)
+	return 0.7 * (v.x - v.y) * sqrt(0.5) / Vector3(dx, dy, 3.0).length()
+
+
+func _route(pl: AudioStreamPlayer, cut: float, pan: float) -> void:
+	var fx: Array = voice_fx[players.find(pl)]
+	pl.bus = AudioServer.get_bus_name(fx[0])
+	AudioServer.set_bus_effect_enabled(fx[0], 0, cut < 20000.0)
+	fx[1].cutoff_hz = cut
+	fx[2].pan = tan(pan * PI / 4.0)   # Godot's panner moves level in a straight line; this gives the browser's left-right difference
 
 
 func _now() -> float:
@@ -133,7 +175,8 @@ func play(name: String, x: float = -1.0, y: float = -1.0) -> void:
 	if x >= 0 and voice_t.size() >= 14:
 		return
 	var v := 1.0
-	var bus := "Master"
+	var cut := 20000.0
+	var pan := 0.0
 	if x >= 0 and sim != null:
 		var p: Dictionary = sim.player
 		var d := Vector2(x - p.x, y - p.y).length()
@@ -141,14 +184,18 @@ func play(name: String, x: float = -1.0, y: float = -1.0) -> void:
 		if v < 0.07:
 			return   # too far to hear
 		var wb := mini(3, walls_between(x, y, p.x, p.y)) if d > 1.2 else 0
-		bus = muffle_bus[wb]
+		if wb > 0:
+			cut = 9000.0 * pow(0.22, wb) + 200.0
+		if takes.has(name) and d > 7.0:
+			cut = minf(cut, 2200.0 if d > 16.0 else 4200.0)
+		pan = side(x - p.x, y - p.y)
 	last_s[name] = t
 	voice_t.append(t)
 	if DUCK.has(name):
 		duck_until = t + DUCK[name]
 	var pl := _free_player()
 	pl.stream = streams[name]
-	pl.bus = bus
+	_route(pl, cut, pan)
 	pl.volume_db = linear_to_db(v * MASTER * volume / HEADROOM)
 	pl.play()
 
@@ -160,7 +207,7 @@ func play_from(name: String, offset: float) -> void:
 	last_s[name] = _now()
 	var pl := _free_player()
 	pl.stream = streams[name]
-	pl.bus = "Master"
+	_route(pl, 20000.0, 0.0)
 	pl.volume_db = linear_to_db(MASTER * volume / HEADROOM)
 	pl.play(maxf(0.0, offset))
 

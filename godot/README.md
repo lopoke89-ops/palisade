@@ -245,10 +245,17 @@ In the 2D drawing (without the models), raiders, bosses and Delgado use the brow
 
 ## Sound
 
-- **Effects:** `sfx/*.wav` are the browser's synth recipes, rendered by `tools/render_sfx.gd` with the Web Audio formulas.
-  - They are stored at half level for headroom and played back at the browser's mix.
+- **Recorded effects:** the 36 sounds in `sfx/recorded.json` (guns, blasts, impacts, building, water, rock) are the browser's recordings.
+  - Most have several takes (`ar.wav`, `ar_2.wav`, ...). A random one plays, never the same twice running.
+  - To change one, see [`dev/audio/sfx/README.md`](../dev/audio/sfx/README.md), then run `python dev/audio/sfx/prepare_sfx.py desktop`.
+- **Other effects:** the rest of `sfx/*.wav` are the browser's synth recipes, rendered by `tools/render_sfx.gd` with the Web Audio formulas.
+  It leaves the recorded ones alone.
+- **Left and right:** each player has its own bus with a low-pass and a panner, so a sound comes from the side of the screen it happens on.
+  A view that can turn must set `PalAudio.facing` to its yaw, or left and right stay those of the usual view.
+- **How effects play:**
+  - They are stored at half level for headroom and played back at the browser's mix, through a limiter on the `Sfx` bus.
   - The browser's rules carry over: distance falloff, the low-pass muffle for each wall in between, and the voice limits.
-  - To change a sound, edit its recipe and run `godot --headless --path godot --script res://tools/render_sfx.gd`.
+  - To change a synth sound, edit its recipe and run `godot --headless --path godot --script res://tools/render_sfx.gd`.
 - **Music:** Godot can't play the site's Opus or AAC files, so `music/*.ogg` are the site's tracks re-encoded as Ogg Vorbis.
   - Each track is cut to its exact loop length by `tools/convert_music.sh` (needs ffmpeg).
   - The menus play *main menu*. The build phase plays *between raids*, the raids cycle *attitude*, *cool* and *express*, and the end screen plays *results*.
@@ -272,6 +279,7 @@ xvfb-run -a -s "-screen 0 1920x1080x24" sh -c 'openbox & sleep 1; godot --path g
 xvfb-run -a godot --path godot --rendering-driver opengl3 --resolution 1600x900 --script res://tests/shot3d.gd -- /tmp/r raid   # the same moment in 3D and in 2D (r_3d.png, r_2d.png), frame times; scenes in the script
 xvfb-run -a godot --path godot --rendering-driver opengl3 --resolution 1600x900 --script res://tests/hud_shot.gd -- /tmp/h   # the whole HUD (phase box, tip, kit, key bar, banners, kill feed, boss bars, chat, NEXT LIFE AS) against the browser's own boxes (tests/hud_ref.json; tests/hud_ref.js makes it from a served site)
 godot --headless --path godot --script res://tests/music_test.gd         # which track each screen and mode plays
+godot --headless --path godot --script res://tests/sfx_test.gd           # what the effects sound like: left, right, distance, the limiter
 godot --headless --path godot --script res://tests/social_test.gd        # friends, invites, open games (against a stand-in server)
 ```
 
