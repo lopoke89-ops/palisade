@@ -51,6 +51,8 @@ menu_music_start       music menu
 # Music
 reel_music             music smoke
 sfx_recorded           music combat smoke
+impact_feel            combat host net smoke
+wardrobe_workers       cosmetics presentation
 music_routing          music
 v086                   music
 casino_music           music casino

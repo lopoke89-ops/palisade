@@ -14,7 +14,7 @@ function changeChapter(ch,guest=false){
   if(ch>=1)for(const n of nodes)n.locked=false;   // v0.9.6.4: what chapter 1 opened stays open; every later map starts with all resources
   core={team:'',i:L.core[0],j:L.core[1],hp,max,flash:0};cores=[core];coreK=idx(core.i,core.j);coreKs=new Set([coreK]);
   game.map=CAMPAIGN.maps[ch];game.chapter=ch;game.lay=L;game.flood={t:0,warned:false};game.lockC=null;
-  enemies=[];bullets=[];lobs=[];charges=[];rockets=[];fires=[];arcs=[];arcHaz.length=0;parts=[];flashes=[];floats=[];sacks=[];frostFields=[];
+  enemies=[];bullets=[];lobs=[];charges=[];rockets=[];fires=[];arcs=[];arcHaz.length=0;parts=[];flashes=[];floats=[];clearFallen();sacks=[];frostFields=[];
   let s=0;for(const p of players.values()){
     const spot=spawnNearCore();p.x=spot[0]+(s%2)*.3;p.y=spot[1]+Math.floor(s/2)*.22;p.z=heightAt(p.x,p.y);p.tp++;p.tx=p.x;p.ty=p.y;s++;
   }

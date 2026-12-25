@@ -454,11 +454,12 @@ function applySnap(s){
     p.mats=[r[PW.m0]|0,r[PW.m1]|0,r[PW.m2]|0];p.nades=r[PW.nades]|0;p.sal=r[PW.sal]|0;p.kills=r[PW.kills]|0;p.deaths=r[PW.deaths]|0;p.prot=r[PW.prot]?1:0;p.ab=r[PW.ab]|0;p.out=!!r[PW.out];p.chEvac=chEvacFrom(r[PW.ce]|0);p.boReady=!!r[PW.rdy];if(p!==player)p.seat=r[PW.seat]|0;if(game.us)usReadBits(p,r[PW.us])}
   const q=s.qm;if(q[4]<qm.hp-.01)qm.flash=.1;qm.tx=q[0];qm.ty=q[1];qm.aim={x:q[2],y:q[3]};qm.hp=q[4];qm.max=q[5];qm.alive=!!q[6];qm.revive=q[7];game.dellLv=q[8]|0;
   const old=new Map(enemies.map(e=>[e.id,e]));enemies=[];
-  for(const r of s.en){const v=k=>r[PE[k]]||0,id=r[PE.id];let e=old.get(id);
+  for(const r of s.en){const v=k=>r[PE[k]]||0,id=r[PE.id];let e=old.get(id);old.delete(id);if(fellIds.has(id))continue;
     if(!e)e={id,x:v('x'),y:v('y'),walk:rnd()*6,flash:0,max:1,hp:1};
-    if(v('hp')<e.hp-.001)e.flash=.08;
+    if(v('hp')<e.hp-.001){e.flash=.08;struck(e,-v('ax'),-v('ay'),1)}
     const c=ECODE[v('type')]||'rifle',bk=c.startsWith('boss:')?c.slice(5):'';
     Object.assign(e,{type:bk?'boss':c,boss:bk||undefined,big:!!bk,raft:!!(BOSSES[bk]&&BOSSES[bk].raft)&&waterK(idx(clamp(Math.floor(v('x')),0,N-1),clamp(Math.floor(v('y')),0,N-1))),burrow:bk==='foreman'&&(v('st')===2||v('st')===4),tx:v('x'),ty:v('y'),aim:{x:v('ax'),y:v('ay')},hp:v('hp'),max:1,planted:!!v('plant'),st:v('st'),stF:v('stF'),lx:v('lx'),ly:v('ly'),burnT:v('burn'),slowT:v('slow'),slowPct:v('slowPct'),z:heightAt(v('x'),v('y')),shieldHitsLeft:v('shieldLeft'),shieldHitsMax:v('shieldMax'),shieldBroken:!!v('shieldBroken'),elite:v('el')===1?'charger':v('el')===2?'caller':undefined,est:v('est'),ub:v('ub'),pilot:!!(v('ub')&2)});enemies.push(e)}
+  guestGone(old.values());
   frostFields=(s.ice||[]).map(f=>({x:f[0],y:f[1],t:f[2],z:f[3],r:.72,k:idx(Math.floor(f[0]),Math.floor(f[1]))}));
   rockets=[];for(let o=0;o<(s.rk||[]).length;o+=4)rockets.push({x:s.rk[o],y:s.rk[o+1],vx:s.rk[o+2],vy:s.rk[o+3]});
   fires=[];for(let o=0;o<(s.fz||[]).length;o+=5)fires.push({x:s.fz[o],y:s.fz[o+1],t:s.fz[o+2],r:s.fz[o+3],nap:s.fz[o+4]|0,max:4});
@@ -500,6 +501,7 @@ function replayFx(list){
     case'h':flashes.push({x:e[1],y:e[2],r:e[3],muzzle:!!e[4],life:e[5],max:e[5],visual:cosmeticPoint(e[6],2)});break;
     case't':toast(e[1],e[2]);break;
     case'p':if(e[1]===myId)feel(e[2]);break;
+    case'd':guestFall(e[1],e[2],e[3],e[4]);break;   // v0.12.7: a raider falls
     case'q':feedLocal(e[1],e[2]);break;
     case'z':zaps.push({pts:e.slice(1),life:.38,max:.38});break;
     case'w':slashes.push({x:e[1],y:e[2],ax:e[3],ay:e[4],life:.28,max:.28});break;

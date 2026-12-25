@@ -1,5 +1,37 @@
 # PALISADE project status
 
+## v0.12.7: hits you can feel (branch, not merged)
+
+- **Raiders fall.** A raider who dies is knocked down the way he was hit, lies there a moment and fades, where he used to vanish.
+  A blast throws him. Bosses drawn as people fall too; drones, the raft boss and the four Understrip bosses keep their own endings.
+- **Hit marker.** A mark at your crosshair and a quiet tick when your shot lands: white for a hit, small and blue when a shield
+  stops it, bigger and red for a kill, gold for a boss. Grenades count. Settings > FEEL > Hit markers turns it off.
+- **Jolt.** A struck raider is drawn a few pixels back for a moment. Reduce Motion turns this off.
+- **Held breath.** The game slows for about .05 s on a sniper or shotgun kill, .07 s when a blast drops two or more and .15 s on a
+  boss. Solo only, at most once every .3 s, off with SCREEN SHAKE at 0 or Reduce Motion.
+- **All of it is picture and sound** (`07b-impact.js`): damage, pay and aim are unchanged. Protocol stays `yard-31`. The host tells
+  guests who fell (`d`) and what their own shot did (`~k`, `~K`, `~s`); older copies and the desktop game ignore all of these. In a
+  room hosted by an older copy or the desktop game, raiders still vanish and there are no kill marks.
+- **Fixed, live since v0.12.0: one UNDERSTRIP outfit slowed the drawing of everyone.** Characters are painted by background workers.
+  The UNDERSTRIP skins' and hats' painters weren't in the workers' code, so the first one seen made both workers stop for the rest
+  of the session, and every character was painted between frames. The painters now travel with them (`createUnderstripPainters`).
+- **Fixed:** the Antennae, Plume Crest and Neon Halo stood still in play (the list of looks that move is now one function,
+  `lookMoves`), and PLAY showed the last level's region (AREA 67) after a deep run.
+- **Checks:** `impact_feel.js` (solo, and a host with a guest) and `wardrobe_workers.js` (all 187 skins and hats) are in `suite.txt`.
+  - Full suite 121 of 124 on December 25. `v090_net` then passed three times on its own. `back_roll` failed now and then on `main` too: it
+    read the aim before the camera had settled, so the test now waits (14 of 14 after). `blackout_perf` also fails on `main` on a slow
+    machine without a graphics card; the same scene takes 30.9 ms a frame on `main` and 30.6 ms here.
+- **Not included:** the desktop (Godot) game's hits. Its sound is below.
+
+## Desktop: the recorded sounds, left and right (branch, not merged)
+
+- The Godot game plays the same recordings as v0.12.6: 36 sounds, 101 takes (5 MB of `.wav`), from the side they happen on, duller far
+  away, through a limiter. No protocol or gameplay change. Check: `godot/tests/sfx_test.gd` measures the engine's own output.
+- **For the graphics branch** (`codex/graphics-overhaul`): `pal_audio.gd` and `render_sfx.gd` merge into it without conflict. After merging, run
+  `python dev/audio/sfx/prepare_sfx.py desktop` once, so its new `step` gets the recording, and set `PalAudio.facing` to the camera's
+  yaw in the first and third person views.
+- No new Windows build was made.
+
 ## v0.12.6: real sound effects, placed left and right (branch, not merged)
 
 - **Real recordings.** 38 sounds (109 takes) are now mixed from recordings instead of synthesized: every gun, reloads, blasts,
@@ -15,7 +47,7 @@
   play together.
 - **Checks:** `sfx_recorded.js` (in `suite.txt`) reads the actual output: sides, middle, distance, peak level, both formats, the
   fallback. The mix was balanced by measurement, not by ear, so it still needs a listen.
-- **Not included:** the desktop (Godot) game keeps its old `.wav` effects.
+- The desktop (Godot) game got them afterwards; see above.
 
 ## December 3: Xbox recognised without "Xbox" in the user agent, no touch, less memory ([PR #41](https://github.com/lopoke89-ops/palisade/pull/41))
 

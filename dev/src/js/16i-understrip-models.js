@@ -36,6 +36,10 @@ Object.assign(AURAS,{gvisitor:[{p:'pool',col:'#b8a8ff',a:.24},{p:'ring',col:'#b8
 
 // ---------- the wardrobe painter's hooks ----------
 // K: {box, column, beam, dome, brim, ball, mesh, bob, time, skin, B, V, T, tint, compact, o}
+// v0.12.7: one closed function, like createWardrobeRenderer: the background painters (workers) get its text. It may use only
+// K and what's inside it. Before, the workers lacked these, so one UNDERSTRIP outfit in the game stopped them for good and every
+// character went back to being painted between frames
+function createUnderstripPainters(){
 const usFlat=(K,pts,z,col,bias=1.2)=>{const v=pts.map(([x,y])=>[x,y+K.bob,z]);K.mesh(v,[v.map((_,i)=>i)],col,.08,bias)};
 const usStar=(K,cx,cy,z,r,col)=>{const p=[];for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;p.push([cx+Math.cos(a)*rr,cy+Math.sin(a)*rr])}usFlat(K,p,z,col,1.3)};
 // an egg: rings round a vertical axis, narrower toward the chin (taper < 1)
@@ -154,5 +158,6 @@ function usHatPaint(K,h){const {box,column,beam,dome,ball,bob,time,o}=K,b=bob;
     case'neonhalo':{hair();const y=39.2+b+Math.sin(time*2.4)*.3;for(let i=0;i<16;i++){const a=i*Math.PI/8,a2=(i+1)*Math.PI/8,off=Math.sin(time*9+i*7)>.92&&i%5===2;
       beam([Math.cos(a)*6,y,Math.sin(a)*4.8],[Math.cos(a2)*6,y,Math.sin(a2)*4.8],.32,off?'#5a2048':'#ff5ad8',.32,.04)}break}   // one tube or two flickers
   }}
+return{usModelLeg,usModelBody,usModelArm,usModelHead,usHatPaint}}
 // which hats a model can wear (an open head wears any of them; a model with its own hat or head only the Class Issue)
 const usHatsOk=(key,hat)=>{const S=US_SKIN_BY[key];return !!S&&(S[8]||hat==='class')};

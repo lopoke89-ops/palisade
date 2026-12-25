@@ -219,6 +219,10 @@ function sfx(name,x,y,noRec,ui){
     case'pump':nz(dest,t,.06,'bandpass',1500,1.4,.4,700);osc(dest,t,.05,'square',260,.07,160);nz(dest,t+.12,.05,'bandpass',2100,1.6,.45,1100);osc(dest,t+.12,.05,'square',330,.08,200);break;
     case'shellin':nz(dest,t,.03,'bandpass',2800,2,.3);osc(dest,t,.035,'triangle',900,.08,600);break;
     case'dry':osc(dest,t,.03,'square',2200,.06);break;
+    // v0.12.7: your shot landed (a tick), dropped him (lower, with a knock under it), or finished a boss. Signals, so not recordings
+    case'hitmark':osc(dest,t,.035,'triangle',2300,.075,1500);nz(dest,t,.014,'highpass',4200,1,.09);break;
+    case'killmark':osc(dest,t,.1,'sine',560,.17,240);osc(dest,t,.05,'triangle',1750,.08,1100);nz(dest,t,.02,'highpass',3400,1,.12);break;
+    case'bossmark':osc(dest,t,.32,'sine',330,.2,110);osc(dest,t+.02,.3,'triangle',880,.08,660);osc(dest,t+.09,.38,'triangle',1320,.06,990);nz(dest,t,.05,'highpass',2600,1,.16);break;
     case'medic':[523,659,784,1046].forEach((f,i)=>osc(dest,t+i*.05,.16,'sine',f,.13));break;
     case'horn':osc(dest,t,1.1,'sawtooth',73,.16,68);osc(dest,t,1.1,'sawtooth',110,.1,104);osc(dest,t+.4,.8,'sawtooth',98,.08,92);nz(dest,t,.9,'lowpass',300,.5,.25);break;
     case'rocket':nz(dest,t,.5,'bandpass',900,.7,.6,300);osc(dest,t,.35,'sawtooth',160,.12,60);nz(dest,t,.08,'lowpass',1200,.8,.7);break;

@@ -94,7 +94,7 @@ function pvpDown(p,own){
   p.dgE=-1;p.alive=false;p.downed=true;p.hp=0;p.revive=0;p.deaths++;if(p.id===myId)buzz(80);
   const k=own&&own!==p.id?players.get(own):null;
   sfx('drop',p.x,p.y);for(let n=0;n<6;n++)emit(p.x,p.y,10*u,'blood');
-  if(k){k.kills+=game.sd?2:1;if(game.pvp==='base'){const v=hasMod('scrap')?Math.ceil(PVP.bounty/2):PVP.bounty;k.sal+=v;flt(p.x,p.y-.25,'+'+v,'#e2b436')}killFx(p.x,p.y,k.cos.fx);personal(k,'restock')}
+  if(k){k.kills+=game.sd?2:1;if(game.pvp==='base'){const v=hasMod('scrap')?Math.ceil(PVP.bounty/2):PVP.bounty;k.sal+=v;flt(p.x,p.y-.25,'+'+v,'#e2b436')}killFx(p.x,p.y,k.cos.fx);personal(k,'restock');personal(k,'~k')}
   feed(k?`${k.name.toUpperCase()} ▸ ${p.name.toUpperCase()}`:`${p.name.toUpperCase()} WENT DOWN`,k?teamCol(k):'#9a8f7a');
   if(game.pvp==='base'){const help=[...players.values()].some(o=>o!==p&&o.alive&&o.team===p.team);p.rt=help?8:5;
     toastTo(p,'DOWN',help?'A teammate can pick you up. If not, you\'re back at your stake shortly.':'Back at your stake in a few seconds.')}
@@ -122,8 +122,8 @@ function hurtEnemy(e,d,own,quiet=false){
   if(e.inv>0){if(!quiet)e.flash=.04;return}   // THE UNDERSTRIP: a boss changing stage can't be hurt
   if(e.type==='drone')d*=usDroneMul(e);   // THE UNDERSTRIP: drones die fast in the light
   e.hp-=d;if(!quiet){e.flash=.08;emit(e.x,e.y,15*u,'blood')}
-  if(e.hp<=0&&!e.dead){e.dead=true;game.stats.dropped++;if(e.us&&game.us)usEnemyDied(e,own);sfx('drop',e.x,e.y);for(let n=0;n<6;n++)emit(e.x,e.y,10*u,'blood');
-    if(e.type==='boss'){if(!demo)bossDown(e,own);const p=own&&own!=='dell'?players.get(own):null;if(p){p.kills++;killFx(e.x,e.y,p.cos.fx)}}else award(own,e)}
+  if(e.hp<=0&&!e.dead){e.dead=true;dropRaider(e);game.stats.dropped++;if(e.us&&game.us)usEnemyDied(e,own);sfx('drop',e.x,e.y);for(let n=0;n<6;n++)emit(e.x,e.y,10*u,'blood');
+    if(e.type==='boss'){if(!demo)bossDown(e,own);const p=own&&own!=='dell'?players.get(own):null;if(p){p.kills++;killFx(e.x,e.y,p.cos.fx);personal(p,'~K')}}else award(own,e)}
 }
 function hurtStake(c,d){if(!c||c.lost)return;c.hp-=d;c.flash=.12;sfx('core',c.i+.5,c.j+.5);emit(c.i+.5,c.j+.5,WH*.8,'spark')}
 function explode(x,y,R=1.65,power=1,own=null,raid=false){if(!raid&&typeof minesNear==='function')minesNear(x,y,R);
@@ -138,9 +138,11 @@ function explode(x,y,R=1.65,power=1,own=null,raid=false){if(!raid&&typeof minesN
   crackBlast(x,y,R,power);
   const src=own?players.get(own):null;
   for(const c of cores){const f=fall(heightDist(x,y,c.i+.5,c.j+.5));if(f>0&&!(game.pvp&&src&&src.team===c.team))hurtStake(c,48*f*power)}
-  if(!raid)for(const e of enemies){if(e.burrow)continue;const f=fall(heightDist(x,y,e.x,e.y));if(f>0)hurtEnemy(e,62*f*power,own)}
-  if(game.pvp){for(const a of players.values()){if(!a.alive||(src&&!rivals(src,a)))continue;const f=fall(Math.hypot(a.x-x,a.y-y));if(f>0)hurtPlayer(a,50*f*power*PVP.nade,own)}}
+  let felt=0,dropped=0;   // v0.12.7: whoever threw it feels it land
+  if(!raid)for(const e of enemies){if(e.burrow||e.dead)continue;const f=fall(heightDist(x,y,e.x,e.y));if(f>0){struck(e,e.x-x||.01,e.y-y,2.4);hurtEnemy(e,62*f*power,own);felt=1;if(e.dead)dropped++}}
+  if(game.pvp){for(const a of players.values()){if(!a.alive||(src&&!rivals(src,a)))continue;const f=fall(Math.hypot(a.x-x,a.y-y));if(f>0){hurtPlayer(a,50*f*power*PVP.nade,own);if(a!==src)felt=1}}}
   else for(const a of allies()){if(!a.alive)continue;const f=fall(heightDist(x,y,a.x,a.y));if(f>0)hurtAlly(a,50*f*power*(a===qm?.8:1))}
+  if(felt&&src)feelHit(own,false);if(dropped>1)holdFrame(.07);
 }
 // Screen shake. `shake` is a decaying amplitude (px) for impacts and blasts; `kick` is a short directional
 // shove for your own gunshots that springs back. Both follow the SCREEN SHAKE setting.
@@ -163,9 +165,12 @@ function shakeOffset(dt){
 function feel(name){
   if(demo||!player)return;
   if(name==='~f'){const G=player.gun||{},sd=wdirToScreen(player.aim),heavy=!!G.pierce;kickCam(-sd.x,-sd.y,heavy?5:1.1);localShake(heavy?1.8:.25)}
-  else if(name==='~h')localShake(.7);
-  else if(name==='~H')localShake(2);
+  else if(name==='~h'){localShake(.7);markHit('h')}
+  else if(name==='~H'){localShake(2);markHit('H')}
+  else if(name==='~s'){localShake(.7);markHit('s')}   // v0.12.7: stopped by a shield; a kill; a boss (a copy without these stays quiet)
+  else if(name==='~k'){const G=player.gun||{};markHit('k');buzz(10);if(G.pierce||G.pellets)holdFrame(.05)}
+  else if(name==='~K'){markHit('K');buzz(60);localShake(3);holdFrame(.15)}
   else{sfx(name,undefined,undefined,true);if(name==='hurt'){buzz(15);localShake(2.4)}}
 }
-function feelHit(own,heavy){if(own==null||own==='dell')return;const p=players.get(own);if(p)personal(p,heavy?'~H':'~h')}
+function feelHit(own,heavy,stopped){if(own==null||own==='dell')return;const p=players.get(own);if(p)personal(p,stopped?'~s':heavy?'~H':'~h')}
 

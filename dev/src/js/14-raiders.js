@@ -141,8 +141,8 @@ function updateBullets(dt){
       if(game.pvp){for(const o of players.values())if(o.alive&&!(o.prot>0)&&!rollSafe(o)&&o.id!==b.own&&(game.pvp==='ffa'||o.team!==b.pt)&&Math.hypot(o.x-b.x,o.y-b.y)<.3){hurtPlayer(o,bdmg(b)*(b.heavy?PVP.snipe:PVP.dmg),b.own);feelHit(b.own,b.heavy);b.dead=true;break}}
       else if(b.team===0){for(const e of enemies)if(!e.dead&&!e.burrow&&bulletAtActor(b,e)&&Math.hypot(e.x-b.x,e.y-b.y)<(e.big?.55:.34)){
           // a shieldbearer's shield covers his front (about 130°): the round sparks off it
-          let shield=1;if(e.type==='shield'&&!e.shieldBroken||(e.ub&1)){const l=Math.hypot(b.vx,b.vy)||1;if(-(b.vx*e.aim.x+b.vy*e.aim.y)/l>.42){if(e.type==='shield')shieldBulletHit(e,b);const ap=b.ammo&&b.ammo.find(x=>x[0]==='ap');if(!ap){hitFx(b.x,b.y,2);sfx('shieldhit',b.x,b.y);if(!b.pel||!b.felt){b.felt=1;feelHit(b.own,false)}b.dead=true;break}shield=[.5,.6,.7,.85,1][ap[1]]||.5}}
-          hurtEnemy(e,bdmg(b)*shield*bossWeak(e,b),b.own);ammoHit(e,b);if(game.us)usBulletHit(e,b);if(!b.pel||!b.felt){b.felt=1;feelHit(b.own,b.heavy)}b.dead=true;break}}
+          let shield=1;if(e.type==='shield'&&!e.shieldBroken||(e.ub&1)){const l=Math.hypot(b.vx,b.vy)||1;if(-(b.vx*e.aim.x+b.vy*e.aim.y)/l>.42){if(e.type==='shield')shieldBulletHit(e,b);const ap=b.ammo&&b.ammo.find(x=>x[0]==='ap');if(!ap){hitFx(b.x,b.y,2);sfx('shieldhit',b.x,b.y);if(!b.pel||!b.felt){b.felt=1;feelHit(b.own,false,true)}b.dead=true;break}shield=[.5,.6,.7,.85,1][ap[1]]||.5}}
+          struck(e,b.vx,b.vy,b.heavy?1.7:b.pel?1.4:1);hurtEnemy(e,bdmg(b)*shield*bossWeak(e,b),b.own);ammoHit(e,b);if(game.us)usBulletHit(e,b);if(!b.pel||!b.felt){b.felt=1;feelHit(b.own,b.heavy)}b.dead=true;break}}
       else{if(game.us)for(const a of players.values())if(a.alive&&rollSafe(a)&&usHas(a,'p_riposte')&&Math.hypot(a.x-b.x,a.y-b.y)<.45)a.ripT=2;   // THE UNDERSTRIP: Riposte
         for(const a of allies())if(a.alive&&!rollSafe(a)&&bulletAtActor(b,a)&&Math.hypot(a.x-b.x,a.y-b.y)<.3){hurtAlly(a,b.dmg*(a===qm?.7:1));b.dead=true;break}}
     }
@@ -194,7 +194,7 @@ function updateParticles(dt){
   if(game.paused)return;
   ageFrost(dt);
   for(const p of parts){p.life-=dt;p.x+=p.vx*dt*.6;p.y+=p.vy*dt*.6;p.vz-=p.grav*dt;p.z+=p.vz*dt*u;if(p.z<0){p.z=0;p.vz*=-.3;p.vx*=.5;p.vy*=.5}}
-  floodVisual(dt);ageOut(parts,0);ageOut(flashes,dt);ageOut(zaps,dt);ageOut(chains,dt);ageOut(rings,dt);ageOut(slashes,dt);ageOut(floats,dt);
+  floodVisual(dt);ageOut(parts,0);ageOut(flashes,dt);ageOut(zaps,dt);ageOut(chains,dt);ageOut(rings,dt);ageOut(slashes,dt);ageOut(floats,dt);ageOut(fallen,dt);
   shake=Math.max(0,shake-dt*30);
   if(running())localAmbience(dt);
   // time of day: overcast → golden hour → night

@@ -39,7 +39,7 @@ function partyInvite(){
 function renderPartyState(){
  if(!$('partyShell')||$('partyShell').hidden)return;
  {const pg=$('menu').dataset.page,m=pg==='solo'?myMods(coopMods()):pg==='lobby'?roomMods():[],el=$('partyMods'),t=m.length?'MODIFIERS · '+modNames(m).join(' · '):'';el.hidden=!t;if(el.textContent!==t)el.textContent=t}
- const room=inRoom(),rows=partyRows(),me=rows.find(r=>r.id===myId)||rows[0],pg=$('menu').dataset.page,C=CLASSES[pick.cls]||CLASSES.soldier,M=pick.mode==='blackout'?MAPS.city:pick.mode==='understrip'?MAPS.understrip:MAPS[pick.map]||MAPS.yard;
+ const room=inRoom(),rows=partyRows(),me=rows.find(r=>r.id===myId)||rows[0],pg=$('menu').dataset.page,C=CLASSES[pick.cls]||CLASSES.soldier,M=pick.mode==='blackout'?MAPS.city:pick.mode==='understrip'?{...MAPS.understrip,name:US_REG[1].name}:MAPS[pick.map]||MAPS.yard;
  if(pg==='locker'){const eq=locker.eq,nm=(c,k)=>(COSBY[c+':'+k]||{name:k}).name;
   $('partyMode').textContent='LOCKER';$('partyTitle').textContent='YOUR KIT';$('partySubtitle').textContent=`${nm('skin',eq.skin)} · ${nm('hat',eq.hat)} · ${nm("trail",eq.trail)}${/tracer/i.test(nm("trail",eq.trail))?"":" tracer"} · ${nm('fx',eq.fx)}`;
   $('partyPlayerName').textContent=myName();$('partyPlayerState').textContent='EQUIPPED';$('partyHint').textContent='Tap an item you own to wear it.';return}
@@ -97,7 +97,7 @@ function drawPartyPreview(now){
  }
  // front layer: you, turning in 2° steps; animated outfits tick at 10 a second
  if(!me)return;const lk=Object.assign(look(me),{breath:stageBreath(t)}),ang=stageAngle(-1,t),step=Math.round(ang*90/Math.PI)*Math.PI/90;
- const animated=lk.stars||lk.holo||lk.glitter||lk.halo||lk.glitchm||lk.winterHat==='aurorahalo',tick=reduceMotion()?0:animated?Math.floor(t*10)/10:lk.pking?Math.floor(t*6)%4:0;
+ const animated=lookMoves(lk),tick=reduceMotion()?0:animated?Math.floor(t*10)/10:lk.pking?Math.floor(t*6)%4:0;
  // v0.9.3: an outfit effect moves at 12 frames a second over a copy of the figure (the figure is only repainted when it turns)
  const aura=lk.aura&&!reduceMotion()?lk.aura:'',at=aura?Math.floor(t*12)/12:0;
  const charSig=sig+'|'+me.cls+me.cos+'|'+step.toFixed(4)+'|'+tick+'|'+lk.breath,meSig=charSig+'|'+at;

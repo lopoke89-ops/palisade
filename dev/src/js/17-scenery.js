@@ -301,15 +301,22 @@ function itemDebris(k){drawDebris(k%N,(k/N)|0,debris[k]-1)}
 function itemSack(s){const c=iso(s.x,s.y);g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(c[0],c[1],6*u,3*u,0,0,Math.PI*2);g.fill();g.fillStyle='#cbbf9f';g.beginPath();g.ellipse(c[0],c[1]-4*u,5*u,5*u,0,0,Math.PI*2);g.fill()}
 function itemCharge(c){const s=iso(c.x,c.y);g.fillStyle='#1a1510';g.fillRect(s[0]-5*u,s[1]-5*u,10*u,6*u);if(Math.sin(game.time*(20-c.fuse*5))>0){g.fillStyle='#ff5a3a';g.beginPath();g.arc(s[0],s[1]-6*u,2*u,0,Math.PI*2);g.fill()}}
 const ECOL={rifle:'#d65a3a',gren:'#e2b436',breach:'#ff8a5a',shield:'#9aa4ae',medic:'#8fe0a0',spotter:'#ff5a4a',fire:'#ff9a2a'};
-function itemEnemy(e){
+// how a raider or boss is dressed right now (v0.12.7: also painted once more when he falls)
+function raiderLook(e){
+  if(e.type==='boss'){const B=BOSSES[e.boss],I=bossInfo(e.boss),rf=B.raft&&e.raft!==false,kb=bossBase(e.boss);
+    return Object.assign({aim:e.aim,walk:rf?0:e.walk,flash:e.flash>0,hp:e.hp/e.max,big:B.big||1.45,tag:I.name,tagCol:I.col,winterSt:e.st,swing:kb==='butcher'&&e.st<5?e.st|0:e.boss==='bluebutcher'&&e.st===5?1:0},I.look)}
+  return Object.assign({aim:e.aim,walk:e.walk,flash:e.flash>0,hp:e.hp/e.max},game.us?usLook(e.type,LOOK[e.type]||LOOK.rifle):LOOK[e.type]||LOOK.rifle,{satchel:e.type==='breach'&&!e.planted},e.type==='shield'?{big:1.1,shieldWear:1-(e.shieldHitsLeft??RIOT_SHIELD_HITS)/(e.shieldHitsMax||RIOT_SHIELD_HITS),...(e.shieldBroken?{weapon:'pistol'}:{})}:null);
+}
+function itemEnemy(e){const j=joltPx(e);if(!j){drawEnemy(e);return}g.save();g.translate(j[0],j[1]);drawEnemy(e);g.restore()}   // v0.12.7: a hit knocks him back a few pixels
+function drawEnemy(e){
   if(e.type==='boss'){const B=BOSSES[e.boss];if(!B)return;const I=bossInfo(e.boss);
     if(e.burrow||(e.boss==='foreman'&&(e.st===2||e.st===4))){drawMound(e);return}
     if(B.us&&usDrawBoss(e))return;   // THE UNDERSTRIP: the deeper bosses' own models
-    const rf=B.raft&&e.raft!==false;if(rf)drawRaft(e);const kb=bossBase(e.boss);
-    drawPerson(e.x,e.y,Object.assign({aim:e.aim,walk:rf?0:e.walk,flash:e.flash>0,hp:e.hp/e.max,big:B.big||1.45,tag:I.name,tagCol:I.col,winterSt:e.st,swing:kb==='butcher'&&e.st<5?e.st|0:e.boss==='bluebutcher'&&e.st===5?1:0},I.look));
+    if(B.raft&&e.raft!==false)drawRaft(e);
+    drawPerson(e.x,e.y,raiderLook(e));
     if(e.boss==='bulldozer'&&e.st===6)drawDazed(e);if(e.boss==='destroyer')drawDestroyerKit(e);drawAmmoStatus(e);return}
   if(e.type==='drone'){usDrawDrone(e);return}   // THE UNDERSTRIP: Area 67's drones; its raiders dress for their region
-  drawPerson(e.x,e.y,Object.assign({aim:e.aim,walk:e.walk,flash:e.flash>0,hp:e.hp/e.max},game.us?usLook(e.type,LOOK[e.type]||LOOK.rifle):LOOK[e.type]||LOOK.rifle,{satchel:e.type==='breach'&&!e.planted},e.type==='shield'?{big:1.1,shieldWear:1-(e.shieldHitsLeft??RIOT_SHIELD_HITS)/(e.shieldHitsMax||RIOT_SHIELD_HITS),...(e.shieldBroken?{weapon:'pistol'}:{})}:null));
+  drawPerson(e.x,e.y,raiderLook(e));
   drawAmmoStatus(e);
   if(e.type==='medic'&&game.phase==='raid'){const c=iso(e.x,e.y);g.strokeStyle='rgba(143,224,160,.35)';g.lineWidth=1.2*u;g.beginPath();g.ellipse(c[0],c[1],TW2*2.6,TH2*2.6,0,0,Math.PI*2);g.stroke()}   // his healing reach
 }
@@ -411,6 +418,7 @@ function render(dt){
   // the rest was most of a frame's drawing). The margin is the walls' and covers the widest thing itemEnemy draws round a
   // raider (a medic's 2.6-tile reach). Bosses are always drawn.
   for(const e of enemies){if(big&&e.type!=='boss'){const s=iso(e.x,e.y);if(s[0]<-3*TW2||s[0]>W+3*TW2||s[1]<-TH2*3||s[1]>H+WH*4)continue}ritem(e.x+e.y,itemEnemy,e)}
+  for(const f of fallen)ritem(f.x+f.y-.05,itemFallen,f);
   if(qm.alive)ritem(qm.x+qm.y,itemQM,qm);else if(!qm.gone)ritem(qm.x+qm.y,itemQMDown,qm);
   if(!demo)for(const o of players.values())if(o.alive||o.downed)ritem(o.x+o.y,itemPlayer,o);
   if(playing()&&p.alive&&cfg.build&&game.pvp!=='ffa'&&!casino()&&!understrip()){const t=buildTarget(p,game.sel,game.piece==='door');ritem(t.i+t.j+1.05,drawGhost,t)}

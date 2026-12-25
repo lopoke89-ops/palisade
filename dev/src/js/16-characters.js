@@ -14,7 +14,7 @@ function neonSeg(a,b,col){const A=g.globalAlpha;g.globalAlpha=A*.32;seg(a,b,col,
 // butt: how far in front of the chest the stock starts; stock/recv: [length, height, width, colour]; grip: rear hand;
 // fore/foreL: where the front hand holds and how long the fore-end is; barrel: radius. The painter and the muzzle
 // measurement both read this, so a new held item only needs a row here.
-function createWardrobeRenderer(){
+function createWardrobeRenderer({usModelLeg,usModelBody,usModelArm,usModelHead,usHatPaint}){   // THE UNDERSTRIP's painters (16i)
 const WEAPON_TABLE={
  carbine:{x:5.9,y:21.9,butt:4.3,stock:[4.2,2.4,1.8,'#3e4336'],recv:[5.2,2.3,1.85,'#303b3b'],grip:5.3,mag:[1.6,3,1.3],magZ:6.6,fore:9.6,foreL:3.8,foreC:'#4a5040',barrel:.55},
  rifle:{x:5.9,y:21.9,butt:4.3,stock:[4.6,2.5,1.75,'#4d3a26'],stockY:-.1,recv:[5.4,2.1,1.75,'#2e3431'],grip:5.6,fore:10.2,foreL:4.4,foreC:'#5a4430',barrel:.5,scope:true},
@@ -742,7 +742,7 @@ ctx.beginPath();ctx.ellipse(0,1.1,10.5,4,0,0,Math.PI*2);ctx.fill();
 // Serialize this complete closure for workers: minification can rename every internal dependency safely.
 return {paintWardrobeCharacter,wardrobeStep};
 }
-const {paintWardrobeCharacter,wardrobeStep}=createWardrobeRenderer();
+const {paintWardrobeCharacter,wardrobeStep}=createWardrobeRenderer(createUnderstripPainters());
 
 // Compensate for the model's flattened depth before aligning it with the screen aim.
 function wardrobeAimAngle(sd){return Math.atan2(sd.x,sd.y/.32)}
@@ -790,7 +790,7 @@ function startWardrobeWorkers(){
  if(wardrobeWorkers!==null)return wardrobeWorkers.length>0;
  wardrobeWorkers=[];
  if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined'||typeof ImageBitmap==='undefined')return false;
- const source="const paint=("+createWardrobeRenderer.toString()+")().paintWardrobeCharacter;"+"\n const stage=new OffscreenCanvas(1,1),ctx=stage.getContext('2d',{willReadFrequently:true}),out=new OffscreenCanvas(1,1),outctx=out.getContext('2d',{willReadFrequently:true});\n onmessage=e=>{const j=e.data;\n try{\n  const w=72*j.r,h=72*j.r;\n  if(stage.width!==w||stage.height!==h){stage.width=w;stage.height=h}else ctx.clearRect(0,0,w,h);\n  const bounds=paint(ctx,j.pose,j.heading*Math.PI/180,j.tick,j.r,36*j.r,54*j.r,j.gait*Math.PI*2/24);\n  if(out.width!==bounds.w*j.r||out.height!==bounds.h*j.r){out.width=bounds.w*j.r;out.height=bounds.h*j.r}\n  outctx.drawImage(stage,(36+bounds.left)*j.r,(54+bounds.top)*j.r,out.width,out.height,0,0,out.width,out.height);\n  const bitmap=out.transferToImageBitmap();postMessage({key:j.key,actor:j.actor,bounds,bitmap},[bitmap]);\n }catch(error){postMessage({failed:true,actor:j.actor})}\n };\n postMessage({ready:true});";
+ const source="const paint=("+createWardrobeRenderer.toString()+")(("+createUnderstripPainters.toString()+")()).paintWardrobeCharacter;"+"\n const stage=new OffscreenCanvas(1,1),ctx=stage.getContext('2d',{willReadFrequently:true}),out=new OffscreenCanvas(1,1),outctx=out.getContext('2d',{willReadFrequently:true});\n onmessage=e=>{const j=e.data;\n try{\n  const w=72*j.r,h=72*j.r;\n  if(stage.width!==w||stage.height!==h){stage.width=w;stage.height=h}else ctx.clearRect(0,0,w,h);\n  const bounds=paint(ctx,j.pose,j.heading*Math.PI/180,j.tick,j.r,36*j.r,54*j.r,j.gait*Math.PI*2/24);\n  if(out.width!==bounds.w*j.r||out.height!==bounds.h*j.r){out.width=bounds.w*j.r;out.height=bounds.h*j.r}\n  outctx.drawImage(stage,(36+bounds.left)*j.r,(54+bounds.top)*j.r,out.width,out.height,0,0,out.width,out.height);\n  const bitmap=out.transferToImageBitmap();postMessage({key:j.key,actor:j.actor,bounds,bitmap},[bitmap]);\n }catch(error){postMessage({failed:true,actor:j.actor})}\n };\n postMessage({ready:true});";
  try{
   wardrobeWorkerURL=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   const n=(navigator.hardwareConcurrency||2)>=4?2:1;let ready=0;
@@ -826,12 +826,14 @@ function queueWardrobePose(job){
 
 // what decides which cached pose drawWardrobeCharacter shows (heading step and animation tick), so a caller can skip
 // repainting when nothing it would draw has changed
-function wardrobePoseSig(o,angle,time,scale){const step=scale>3?8:5,animated=o.stars||o.holo||o.glitter||o.halo||o.glitchm;
+// v0.12.7: the looks that move by themselves, in one place. The three moving UNDERSTRIP hats were missing, so they stood still in play
+const US_HAT_LIVE=new Set(['antennae','plumecrest','neonhalo']),lookMoves=o=>!!(o.stars||o.holo||o.glitter||o.halo||o.glitchm||o.winterHat==='aurorahalo'||US_HAT_LIVE.has(o.usHat));
+function wardrobePoseSig(o,angle,time,scale){const step=scale>3?8:5,animated=lookMoves(o);
  return Math.round(angle*180/Math.PI/step)+':'+(animated?Math.floor(time*20):o.pking?Math.floor(time*6)%4:0)}
 function drawWardrobeCharacter(ctx,o,angle,time,scale,cx,cy,walking=false){
  const step=scale>3?8:5,heading=Math.round(angle*180/Math.PI/step)*step,phase=typeof walking==='number'?walking:walking?time*7:0;
  const gait=Math.round(((phase%(Math.PI*2))+Math.PI*2)%(Math.PI*2)*24/(Math.PI*2));
- const animated=o.stars||o.holo||o.glitter||o.halo||o.glitchm||o.winterHat==='aurorahalo';
+ const animated=lookMoves(o);
  const tick=animated?Math.floor(time*20)/20:o.pking?Math.floor(time*6)%4:0,pose=Object.assign({},o);
  if(pose.bolt!==undefined)pose.bolt=Math.round(pose.bolt*24)/24;
  const tr=ctx.getTransform(),dpr=Math.min(3,Math.max(1,Math.hypot(tr.a,tr.b))),r=Math.ceil(scale*Math.min(dpr,2));   // 2x is plenty for these sprites; 3x made big previews ~1 MB each and overflowed the cache
@@ -933,7 +935,7 @@ function drawPerson(x,y,o){
   if(o.phantom)g.globalAlpha*=.6+.1*Math.sin(game.time*4.2);   // phantom: see-through, breathing
   const A0=g.globalAlpha;
   if(o.glow){g.globalAlpha=.4;oval(0,0,13,6,o.glow);g.globalAlpha=o.faded?.5:1}
-  oval(0,0,10,4.8,'rgba(0,0,0,.38)');
+  if(!o.fell)oval(0,0,10,4.8,'rgba(0,0,0,.38)');   // v0.12.7: a falling man's shadow stays on the ground
   if(o.ring){g.strokeStyle=o.ring;g.lineWidth=1.6;g.beginPath();g.ellipse(0,0,10.5,5,0,0,Math.PI*2);g.stroke()}
   const sw=Math.sin(walk)*2.6,hy=-12+bob,lf=[-2.8+sw,-2],rf=[2.8-sw,-2];
   limb([-2.5,hy],lf,pants,3.2);limb([2.5,hy],rf,pants,3.2);
