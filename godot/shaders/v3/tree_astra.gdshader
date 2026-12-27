@@ -17,6 +17,7 @@ uniform float keep = 0.32;
 
 varying vec3 anc;
 varying float grade;
+varying float height;
 
 float bayer4(ivec2 q) {
 	int i = (q.x & 3) + (q.y & 3) * 4;
@@ -27,12 +28,16 @@ float bayer4(ivec2 q) {
 void vertex() {
 	anc = INSTANCE_CUSTOM.xyz;
 	grade = INSTANCE_CUSTOM.w;
+	height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 
 void fragment() {
 	vec4 t = texture(albedo_tex, UV);
 	ALBEDO = t.rgb * pow(max(COLOR.rgb, vec3(0.0)), vec3(1.0 / 2.2)) * tree_gain;   // tint is linear (glTF)
-	if (grade > 0.75) {
+	if (grade > 1.25) {
+		float wet = 1.0 - smoothstep(0.18, 0.76, height + 0.07 * sin(31.0 * UV.x));
+		ALBEDO *= mix(vec3(0.93, 1.23, 1.32), vec3(0.53, 0.68, 0.74), wet);
+	} else if (grade > 0.75) {
 		// A cool understory stays visible between the sunlit needle cards.
 		ALBEDO = ALBEDO * vec3(1.08, 1.26, 1.48) + vec3(0.008, 0.028, 0.045);
 	} else if (grade > 0.25) {

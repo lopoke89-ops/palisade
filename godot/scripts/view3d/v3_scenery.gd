@@ -107,6 +107,8 @@ func _outside() -> void:
 			var d := maxi(dx, dy)
 			var h := Pal.hash2(i + 400, j + 77)
 			if Scenery.out_water(sim, i, j):
+				if W.river_art:
+					wv.anchor = W.shore_edges(i, j)
 				wv.quad(Vector3(i, -0.04, j), Vector3(i + 1, -0.04, j), Vector3(i + 1, -0.04, j + 1), Vector3(i, -0.04, j + 1), c("#1d3848") if h < 0.5 else c("#1b3544"))
 				g.quad(Vector3(i, -0.3, j), Vector3(i, -0.3, j + 1), Vector3(i + 1, -0.3, j + 1), Vector3(i + 1, -0.3, j), c("#10202a"))
 				continue
@@ -135,7 +137,10 @@ func _outside() -> void:
 				W._line(g, Vector2(i + 0.3 + h * 0.4, j + 0.5), Vector2(i + 0.3 + h * 0.4 + 0.09, j + 0.5 - 0.02), 0.02, col.lerp(Color8(107, 84, 51), 0.35))
 			elif not Q and d == 1 and h > 0.7:
 				g.disc(i + 0.5, j + 0.5, 7 * V3.PXH, 5 * V3.PXH, 0.003, col.lerp(Color8(84, 104, 64), 0.35), 9)
-	var soil := AstraGround.for_sim(sim, true, V3World.SUN_K, 0.2)   # the yard's soil fading out under the trees
+	var soil := AstraGround.for_sim(sim, true, V3World.SUN_K, 0.2, W.river_art)
+	if W.quarry != null and W.quarry.soil != null:
+		soil = W.quarry.soil
+		W.quarry.ash(g,N)
 	var gm: MeshInstance3D = W.mesh_node(root, g.commit(), soil if soil != null else W.mat_ground)
 	gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if wv.size() > 0:
@@ -144,13 +149,17 @@ func _outside() -> void:
 	var back := V3Mesh.new()
 	back.anchor = Vector2(-9999, -9999)
 	var front := V3Mesh.new()
-	var trees = AstraTrees.for_sim(sim)   # the B02 trees from the same records, or null
+	var trees = AstraTrees.for_sim(sim, W.river_art)
 	for tr in forest[0]:
+		if W.quarry != null and W.quarry.soil != null and minf(tr.x,tr.y) < -1.0 and minf(tr.x,tr.y) > -4.3:
+			continue # the rear service strip is occupied by the new works
 		if trees != null and trees.takes(tr):
 			trees.add(tr, false)
 		else:
 			_tree(back, tr)
 	for tr in forest[1]:
+		if W.quarry != null and W.quarry.soil != null and maxf(tr.x,tr.y) > N+1.0 and maxf(tr.x,tr.y) < N+2.0:
+			continue
 		if trees != null and trees.takes(tr):
 			trees.add(tr, true)
 			continue
@@ -166,6 +175,8 @@ func _outside() -> void:
 		_frost_props(back)
 	out_dress = OutDress.new(self)
 	out_dress.build(back)
+	if W.quarry != null and W.quarry.soil != null:
+		W.quarry.perimeter(back,front,sim)
 	if back.size() > 0:
 		W.mesh_node(root, back.commit(), W.mat_props)
 	if front.size() > 0:
@@ -241,6 +252,9 @@ func _edge(g: V3Mesh, side: String, s: int) -> void:
 		if Scenery.is_ramp(sim, in_t[0], in_t[1]):
 			return
 		var h: float = WH * (0.9 + Pal.hash2(s * 3 + (1 if side == "n" else (2 if side == "e" else 3)), 7) * 0.5)
+		if W.quarry != null and W.quarry.soil != null:
+			W.quarry.rim(g,side,sim.N,s,h)
+			return
 		var col := c("#4a453e") if side == "n" or side == "s" else c("#3c3833")
 		var th := 0.12
 		if side == "n" or side == "s":

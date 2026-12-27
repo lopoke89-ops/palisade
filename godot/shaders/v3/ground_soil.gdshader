@@ -26,6 +26,7 @@ uniform sampler2D soil_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D soil_h : filter_linear_mipmap, repeat_enable;
 uniform sampler2D yard_mask : filter_linear_mipmap, repeat_disable;
 uniform bool outside = false;           // the scenery ground round the yard (fade out) instead of the yard's own ground
+uniform bool river = false;
 uniform float yard_n = 16.0;            // the map's size in tiles (16, or 24 for XL)
 uniform float edge_fade = 2.5;          // tiles past the yard's edge over which the soil gives way to the forest floor
 uniform float mask_on = 1.0;            // 0: no yard mask (a PvP layout)
@@ -83,6 +84,8 @@ void fragment() {
 	if (outside) {
 		float dout = max(max(-wpos.x, wpos.x - yard_n), max(-wpos.z, wpos.z - yard_n));
 		w = (dout > 0.0 && wpos.y > -0.1) ? 1.0 - smoothstep(0.0, edge_fade, dout) : 0.0;
+	} else if (river) {
+		w = step(-0.01, wpos.y);
 	} else {
 		float d = min(min(distance(c, ground_a), distance(c, ground_b)), distance(c, ground_c));
 		w = d < 0.006 ? 1.0 : 0.0;
@@ -95,20 +98,31 @@ void fragment() {
 		if (has_detail) {
 			// Linear multipliers with 128 as neutral. Each layout has its own world-aligned bake.
 			bc *= texture(detail_map, p / yard_n).rgb * (255.0 / 128.0);
-			if (contact_on) {
-				// Bilinear coverage around occupied cells approximates short-range occlusion.
-				float cover = texture(contacts, p / yard_n).r;
-				bc *= 1.0 - 0.47 * smoothstep(0.13, 0.62, cover);
-			}
+		}
+		if (contact_on && (has_detail || river)) {
+			// Bilinear coverage around occupied cells approximates short-range occlusion.
+			float cover = texture(contacts, p / yard_n).r;
+			bc *= 1.0 - 0.47 * smoothstep(0.13, 0.62, cover);
 		}
 		vec2 hb = texture(soil_h, uv).rg;                            // R height rank, G basin
 		vec4 m = ymask(p, 0.0);                                      // R rut, G damp, B scuff, A wear
 		float tr = smoothstep(0.0015, 0.015, ymask(p, 6.5).b);       // scuff density over ~1.4 tiles (1-3% where trodden)
 		float lows = 1.0 - smoothstep(0.45, 0.80, hb.r);
 		float wsrc = max(m.g * 0.9, wetness);
+		if (river) {
+			// Moss on the high ground, grey silt and old water lines on T_LOW only.
+			float bank = outside ? 0.0 : UV2.x;
+			float grain = dot(bc, vec3(0.29, 0.58, 0.13));
+			float moss = smoothstep(0.16, 0.85, vnoise(p * 0.56 + hb.r * 0.4));
+			vec3 upland = mix(vec3(1.18, 0.98, 0.72), vec3(0.80, 0.92, 0.56), moss);
+			float stripe = sin(p.x * 19.0 + 4.0 * sin(p.y * 2.6) + hb.r * 4.0);
+			vec3 silt = vec3(1.12, 1.01, 0.83) * (1.0 + 0.055 * stripe);
+			bc = grain * mix(upland, silt, bank);
+			wsrc += bank * 0.55;
+		}
 		float wdark = wsrc * (0.22 + 0.14 * lows);
 		float gate = smoothstep(0.3, 0.7, vnoise(p / puddle_cell + vec2(13.1, 7.7)));
-		float pud_src = wetness * (hb.g + 0.55 * m.r) * (0.3 + gate) + m.g * (hb.g + 0.25);
+		float pud_src = (river ? wsrc : wetness) * (hb.g + 0.55 * m.r) * (0.3 + gate) + m.g * (hb.g + 0.25);
 		float pud = smoothstep(0.32, 0.6, pud_src * (0.5 + 0.5 * lows));
 		float f = (1.0 - 0.42 * m.r) * (1.0 - scuff * m.b) * (1.0 - trodden * tr) * (0.9 + 0.2 * m.a) * (1.0 - wdark) * (1.0 - 0.45 * pud);
 		vec3 s = bc * pow(max(f, 0.0), 1.0 / 2.2);

@@ -137,6 +137,15 @@ func commit(mesh: ArrayMesh = null, material: Material = null) -> ArrayMesh:
 	return am
 
 
+## vertices from..to replaced by another mesh's; returns how far the ones after it moved
+func splice(from: int, to: int, part: V3Mesh) -> int:
+	verts = verts.slice(0, from) + part.verts + verts.slice(to)
+	norms = norms.slice(0, from) + part.norms + norms.slice(to)
+	cols = cols.slice(0, from) + part.cols + cols.slice(to)
+	uv2 = uv2.slice(0, from) + part.uv2 + uv2.slice(to)
+	return part.verts.size() - (to - from)
+
+
 func clear() -> void:
 	verts = PackedVector3Array()
 	norms = PackedVector3Array()
