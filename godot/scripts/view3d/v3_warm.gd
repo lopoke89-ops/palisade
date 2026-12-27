@@ -11,6 +11,8 @@ extends RefCounted
 ## So each is drawn far under size beside a lamp and away from every lamp, solid and faded, with
 ## RenderingServer.force_draw(false): nothing of it reaches the screen. It all happens in the frame that builds the map,
 ## which is a load anyway. Only reads the sim, and never its random numbers.
+## Online, a teammate's loadout comes after the map, or in the middle of a raid when they drop in. What they wear, shoot
+## and kill with is then drawn just after they arrive, one thing at a time (_late), not in the frame of their first kill.
 
 const V3 = preload("res://scripts/view3d/view3d.gd")
 const RAID_FX := ["rocket", "shell", "slab", "charge", "sack", "weapon:frag", "weapon:molotov"]
@@ -22,6 +24,9 @@ var sim: Sim
 var done := {}   # everything drawn so far, by look; a second match only draws what's new
 var lit := []   # the quality settings `done` was drawn at: they change the shaders
 var ran := []   # the match and settings of the last run
+var dressed := {}   # player -> [skin and hat, tracer, kill effect] when last seen to
+var next_late := 0   # the frame the next of a latecomer's things may be drawn in
+const LATE_GAP := 6   # frames between them, and after the arrival itself, which loads their model
 var last_us := 0   # how long the last run took
 var last_new: Array = []   # and what it drew
 
@@ -34,6 +39,8 @@ func _init(view) -> void:
 ## the raiders and bosses this run can bring on, as V3Actors names them
 func cast() -> Array:
 	var out: Array = []
+	if sim.pvp() != "":
+		return out
 	for t in V3Actors.RAIDERS:
 		out.append("enemy:" + t)
 	var bosses := {}
@@ -67,9 +74,26 @@ func _match() -> Array:
 	return [V.m.game_n, sim.map_id, sim.N, int(sim.game.us.level) if sim.understrip() else -1, _now()]
 
 
-## a raid whose things aren't drawn yet: a new match, map or Understrip level, or other quality settings
+## a raid whose things aren't drawn yet: a new match, map or Understrip level, other quality settings, or a teammate's
+## loadout that came later
 func due() -> bool:
-	return ran != _match() and not (V.m.demo or sim.pvp() != "" or sim.casino() or (sim.understrip() and V.m.net.mode != "solo"))
+	return not (V.m.demo or sim.casino()) and (ran != _match() or _late())
+
+
+func _late() -> bool:
+	var now := Engine.get_process_frames()
+	if now < next_late:
+		return false
+	for id in sim.players:
+		var p: Dictionary = sim.players[id]
+		var was = dressed.get(id)
+		if was == null or was[2] != p.get("kfx", "none") or was[1] != p.get("trail", "std") or was[0] != p.get("cosS", ""):
+			if next_late > 0:
+				return true
+			next_late = now + LATE_GAP
+			return false
+	next_late = 0
+	return false
 
 
 ## a loading card, up from here to the frame's own draw. Drawn at once and by hand, as the frame that loads never gets
@@ -91,7 +115,7 @@ func cover() -> void:
 	V.m.glow_tex.draw_rect(glow, Rect2(size * 0.5, Vector2.ONE), false)
 	RenderingServer.canvas_item_set_parent(item, cv)
 	RenderingServer.canvas_item_add_rect(item, Rect2(Vector2.ZERO, size), Color("#14120f"))
-	V.m.font.draw_string(item, Vector2(0, size.y * 0.5), "GETTING THE TUNNELS READY" if sim.understrip() else "GETTING THE RAID READY", HORIZONTAL_ALIGNMENT_CENTER, size.x, int(22 * u), Color("#dcd2ba"))
+	V.m.font.draw_string(item, Vector2(0, size.y * 0.5), "GETTING THE TUNNELS READY" if sim.understrip() else ("GETTING THE MATCH READY" if sim.pvp() != "" else "GETTING THE RAID READY"), HORIZONTAL_ALIGNMENT_CENTER, size.x, int(22 * u), Color("#dcd2ba"))
 	vp.disable_3d = true
 	RenderingServer.force_draw(true)
 	vp.disable_3d = false
@@ -104,12 +128,13 @@ func cover() -> void:
 func run() -> void:
 	last_us = 0
 	last_new = []
+	var late := ran == _match() and not done.is_empty()   # play is on: draw one new thing and come back for the next
 	ran = _match()
+	next_late = Engine.get_process_frames() + LATE_GAP if late else 0
 	var t0 := Time.get_ticks_usec()
 	if _now() != lit:
 		done.clear()
 		lit = _now()
-	var spots := _spots()
 	var A: V3Actors = V.actors
 	var F: V3Fx = V.fx
 	var bodies: Array = []   # [node, its transform, was it visible, does it ever fade]
@@ -125,8 +150,10 @@ func run() -> void:
 					gun.visible = true
 					give_back.append(gun.set_visible.bind(false))
 	for k in A.recs:   # those already standing there: everyone's soldier, with what they'll hold, and Delgado
+		if late and not bodies.is_empty():
+			break
 		var r: Dictionary = A.recs[k]
-		if not _new("rec|" + str(r.mkey)):
+		if done.has(str(r.mkey)) or not _new("rec|" + str(r.mkey)):   # (a raider already in the raid is in the cast)
 			continue
 		bodies.append([r.node, r.node.transform, r.node.visible, r.kind == "player"])
 		for nm in ["frag", "molotov", "rocket"]:
@@ -142,6 +169,8 @@ func run() -> void:
 	for p in sim.players.values():
 		trails[str(p.get("trail", "std"))] = true
 	for key in trails:
+		if late and not bodies.is_empty():
+			break
 		if _new("trail|" + key):
 			var id := -1 - bodies.size()
 			var n := F._bullet_node(id, key)
@@ -149,6 +178,8 @@ func run() -> void:
 				bodies.append([n, n.transform, true, false])
 				give_back.append(F._park_bullet.bind(id))
 	for p in sim.players.values():
+		if late and not bodies.is_empty():
+			break
 		var fx := str(p.get("kfx", "none"))
 		if fx != "none" and _new("kill|" + fx):
 			F.kill_effect(p.x, p.y, fx)
@@ -170,13 +201,25 @@ func run() -> void:
 		ghost.material_override = V.world.ghost_mat
 		ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		loose = [wall, ghost]
-		for n in loose:
-			V.add_child(n)
-			bodies.append([n, n.transform, true, false])
+	if V.world.flood_mi != null and _new("flood"):   # the river's flood, dry until it first rises
+		var water := MeshInstance3D.new()
+		water.mesh = F._mesh("slab")
+		water.material_override = V.world.mat_flood
+		water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		loose.append(water)
+	for n in loose:
+		V.add_child(n)
+		bodies.append([n, n.transform, true, false])
 	var views: bool = V.inspector.suits(V.m) and (_new("views|" + ("under" if sim.understrip() else "yard")) or not bodies.is_empty())
+	if not late or bodies.is_empty():
+		dressed.clear()
+		for id in sim.players:
+			var p: Dictionary = sim.players[id]
+			dressed[id] = [p.get("cosS", ""), p.get("trail", "std"), p.get("kfx", "none")]
 	if bodies.is_empty() and not views:
 		return
 	V.cam.force_update_transform()
+	var spots := _spots()
 	for alpha in [1.0, 0.5]:
 		for b in bodies:
 			b[0].visible = alpha == 1.0 or b[3]

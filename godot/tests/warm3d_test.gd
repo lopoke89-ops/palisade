@@ -123,6 +123,69 @@ func run() -> void:
 	Quality3D.shadows = 0 if was != 0 else 2
 	check(W.due(), "other quality settings draw it all again (they change the shaders)")
 	Quality3D.shadows = was
+
+	# a teammate who drops in: what they kill with is ready a moment later, one thing at a time, and the match is untouched
+	await process_frame
+	s.enemies.clear()
+	var mate: Dictionary = s.make_player("mate", "sniper", 1)
+	mate.x = s.player.x + 1.0
+	mate.y = s.player.y
+	mate.cosS = "std|class|std|ashbrand"
+	s.players["mate"] = mate
+	var most := 0
+	for i in 60:
+		var n: int = W.done.size()
+		await process_frame
+		most = maxi(most, W.done.size() - n)
+	check(W.done.has("kill|ashbrand") and V.fx.kpieces.has("ashbrand"), "a teammate's kill effect is ready before their first kill")
+	check(most <= 1, "their things come one a frame (%d)" % most)
+	check(not W.due() and V.fx.kills.is_empty(), "and then it's done, with nothing left in the match")
+	var ran_at: Array = W.last_new
+	for i in 20:
+		await process_frame
+	check(is_same(ran_at, W.last_new), "it doesn't run again while nobody changes")
+	s.players.erase("mate")
+
+	main.game_n += 1
+	s.new_game(7, "normal", {}, {"map": "river"})
+	await process_frame
+	await process_frame
+	check(W.done.has("flood") and not V.world.flood_mi.visible, "the river's flood is ready before the water first rises")
+
+	# online tunnels and PvP had none of this; the menu's own yard and the casino still don't
+	main.net.mode = "host"
+	W.done.clear()
+	main.game_n += 1
+	s.new_game(7, "normal", {}, {"mode": "understrip"})
+	await process_frame
+	await process_frame
+	check(W.done.has("kill|skull") and W.done.has("enemy:rifle") and not W.done.has("views|under"), "an online Understrip run is made ready, but not the F6 views it can't use")
+	W.done.clear()
+	main.game_n += 1
+	s.new_game(7, "normal", {}, {"map": "yard", "pvp": "ffa"})
+	await process_frame
+	await process_frame
+	check(W.done.has("kill|skull") and not W.done.has("enemy:rifle"), "a PvP match readies the kill effects, and no raiders")
+	main.net.mode = "solo"
+	main.demo = true
+	main.game_n += 1
+	check(not W.due(), "the menu's yard is left alone")
+	main.demo = false
+
+	# a new game takes the last one's raiders with it: none are left to drop dead in this one
+	main.game_n += 1
+	s.new_game(7, "normal", {}, {"map": "yard"})
+	await process_frame
+	await process_frame
+	s.spawn_enemy_at("rifle", 6, 6)
+	await process_frame
+	await process_frame
+	var bodies_were: int = V.actors.recs.values().filter(func(r): return r.kind == "enemy").size()
+	main.game_n += 1
+	s.new_game(8, "normal", {}, {"map": "yard"})
+	await process_frame
+	await process_frame
+	check(bodies_were == 1 and V.actors.corpses.is_empty(), "no bodies carry over into a new game")
 	main.queue_free()
 	for i in 5: await process_frame
 	print("PASS" if bad == 0 else "FAIL (%d)" % bad)

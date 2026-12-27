@@ -446,6 +446,7 @@ func _notification(what: int) -> void:
 func _exit_tree() -> void:
 	sim.dispose()
 	View3D.release_art()
+	V3Kit.release()
 
 
 func _resize() -> void:

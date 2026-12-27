@@ -45,6 +45,7 @@ var lib: ArtLibrary
 var recs := {}   # actor key -> record
 var pool := {}   # model key -> [Node3D]
 var corpses: Array = []   # {node, mkey, t}
+var match_n := -1   # the game these people belong to (main.game_n)
 var shots: Array = []   # this frame's muzzle flashes: [x, y]
 var throws: Array = []   # this frame's lobs and launches: [x, y, kind]
 var clipsets := {}   # character id -> {clip name: duration}
@@ -649,6 +650,9 @@ func _near(list: Array, x: float, y: float, r: float) -> int:
 func frame(dt: float) -> void:
 	frame_n += 1
 	time += dt
+	if match_n != V.m.game_n:   # a new game: the last one's raiders go with it, instead of dropping dead in this one
+		match_n = V.m.game_n
+		clear()
 	var marg: float = Quality3D.draw_margin
 	var mid: Vector2 = V.m.v.screen_to_world(V.m.v.W / 2.0, V.m.v.H / 2.0)   # the ground at the screen's centre
 	var cx: float = mid.x
