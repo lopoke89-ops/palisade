@@ -15,26 +15,31 @@ static func _detail_for(n: int) -> Texture2D:
 		detail = load(DIR.path_join("yard_detail_%d.png" % n)) as Texture2D
 	return detail
 
-## the soil material for this map's ground (outside: the scenery ground round the yard), or null:
-## a map failed, or this map isn't the Yard. The caller keeps its old material then. grid is the caller's grid value.
-static func for_sim(sim: Sim, outside: bool, sun_k: float, grid: float) -> ShaderMaterial:
-	if sim.map_id != "yard" or sim.is_frost() or not (sim.N == 16 or sim.N == 24):
+## Riverbend shares the relief maps, never the Yard's wheel tracks or baked props.
+static func for_sim(sim: Sim, outside: bool, sun_k: float, grid: float, river: bool = false) -> ShaderMaterial:
+	if (sim.map_id != "yard" and not river) or sim.is_frost() or not (sim.N == 16 or sim.N == 24):
 		return null
 	_load()
 	var mt: ShaderMaterial = _out if outside else _in
 	if mt == null:
 		return null
+	if river:
+		mt = mt.duplicate()
+		mt.set_shader_parameter("river", true)
+		mt.set_shader_parameter("soil_gain", 0.87)
+		mt.set_shader_parameter("wetness", 0.24)
+		mt.set_shader_parameter("sky_col", Vector3(0.36, 0.50, 0.56))
 	var o: Dictionary = sim.lay.get("o", {})
 	var pvp := o.has("pvp")
 	if not outside:
-		var layer := _detail_for(sim.N) if not pvp and sim.pvp() == "" else null
+		var layer := _detail_for(sim.N) if not river and not pvp and sim.pvp() == "" else null
 		mt.set_shader_parameter("detail_map", layer)
 		mt.set_shader_parameter("has_detail", layer != null)
 		mt.set_shader_parameter("grid_visibility", 1.0)
 	mt.set_shader_parameter("sun_k", sun_k)
 	mt.set_shader_parameter("grid", grid)
 	mt.set_shader_parameter("yard_n", float(sim.N))
-	mt.set_shader_parameter("mask_on", 0.0 if pvp else 1.0)
+	mt.set_shader_parameter("mask_on", 0.0 if river or pvp else 1.0)
 	mt.set_shader_parameter("mask_origin", Vector2(o.get("ox", 0), o.get("oy", 0)))
 	return mt
 

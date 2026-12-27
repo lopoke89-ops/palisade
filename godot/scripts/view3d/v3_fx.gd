@@ -757,6 +757,18 @@ func _pieces(key: String) -> Array:
 	for e in list:
 		var mi: MeshInstance3D = e[0]
 		var xf: Transform3D = e[1]
+		# The Understrip exports have one vertex-painted mesh per moving object.
+		# Keep the authored pivot and attached details (e.g. the pips on a card).
+		if key in CosArt.US_FX:
+			var label := String(mi.name)
+			var mat := mi.get_active_material(0).duplicate() as BaseMaterial3D
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			out.append({"mesh": mi.mesh, "mat": mat, "home": xf.origin,
+				"role": label.rstrip("0123456789"), "index": label.to_int()})
+			var bounds := xf * mi.mesh.get_aabb()
+			all_aabb = bounds if first else all_aabb.merge(bounds)
+			first = false
+			continue
 		for s in mi.mesh.get_surface_count():
 			var arrays: Array = mi.mesh.surface_get_arrays(s)
 			var mat: Material = mi.get_active_material(s)
@@ -935,13 +947,101 @@ func _kills(dt: float) -> void:
 		if near:   # made to be seen from the front
 			node.rotation.y += atan2(eye.x - node.position.x, eye.z - node.position.z)
 		var ps: Array = kpieces[key]
+		var authored := key in CosArt.US_FX
+		if authored:
+			node.rotation.y = atan2(eye.x - node.position.x, eye.z - node.position.z) if near else PI / 4
+			# Thin the entire effect at point-blank range or in front of a live raider.
+			if near:
+				fade *= smoothstep(0.55, 1.65, eye.distance_to(node.position))
+			var to_eye := (eye - node.position).normalized() if near else V3.CAM_B
+			for enemy in sim.enemies:
+				if enemy.dead:
+					continue
+				var delta := Vector3(enemy.x - kf.x, 0, enemy.y - kf.y)
+				if delta.slide(to_eye).length_squared() < 0.85 and delta.dot(to_eye) < 0.5:
+					fade *= 0.2
+					break
 		var ch := node.get_children()
 		for q in ch.size():
 			var part: MeshInstance3D = ch[q]
 			var home: Vector3 = ps[q].home
 			var pos := home
 			var rot := Vector3.ZERO
+			var alpha := fade
+			var stretch := Vector3.ONE
+			var n: int = ps[q].index if authored else 0
+			var role: String = ps[q].role if authored else ""
 			match key:
+				"bust":
+					var a := n * TAU / 7 + 0.4
+					var scatter := _ease(age / 1.28)
+					var fall := smoothstep(0.68, 1.62, age)
+					pos = Vector3(cos(a) * 0.61, 0, sin(a) * 0.46) * scatter
+					pos.y = (0.38 + 0.18 * sin(a)) * sin(PI * minf(age / 1.62, 1)) - 0.58 * fall
+					rot.z = a + 2.2 * scatter
+					rot.x = lerpf(-0.32, PI / 2, smoothstep(0.82, 1.48, age))
+				"plumes":
+					var star := role == "Star"
+					var a := n * TAU / (8 if star else 9)
+					var settle := smoothstep(0.55, 1.97 + 0.04 * (n % 4), age)
+					var radius := (0.74 if star else 0.54) * _ease(age / 0.91)
+					pos = Vector3(cos(a) * radius, 0, sin(a) * radius * 0.54)
+					pos.x += sin(age * 5 + n) * 0.08 * (1 - settle)
+					pos.y = lerpf((0.35 + 0.34 * sin(a)) * birth, -0.58, settle)
+					rot.z = a - PI / 2 + sin(minf(age, 2.0) * 5 + n) * 0.66
+					rot.x = lerpf(-0.3, -PI / 2, settle)
+				"jackpot":
+					pos.y += 0.26 * _ease(age / 0.8)
+					if role == "Reel":
+						var spin := 1 - smoothstep(0.08, 0.61 + n * 0.29, age)
+						rot.x = spin * TAU * 2
+						pos.z += 0.15 * absf(sin(rot.x))
+					elif role == "Coin":
+						var fly := clampf((age - 1.31 - 0.025 * (n % 3)) / 0.96, 0, 1)
+						var side := n / 4.5 - 1
+						alpha *= smoothstep(0, 0.08, fly)
+						pos.x = side * (0.16 + fly * 0.64)
+						pos.y = 0.05 + (0.7 - absf(side) * 0.38) * sin(fly * PI) - 0.58 * fly * fly
+						pos.z = 0.24 + fly * (0.12 + 0.07 * (n % 3))
+						rot.x = fly * TAU + n
+				"dissolved":
+					var melt := smoothstep(0.14, 1.76, age)
+					pos = Vector3(0, -0.58, 0)
+					if role == "Pool":
+						stretch = Vector3.ONE * (0.28 + 0.72 * melt)
+					elif role == "Slime":
+						stretch.y = maxf(0.01, 1 - melt)
+						pos.y += 0.39 * stretch.y * ps[q].k
+						pos.x += 0.09 * melt
+						alpha *= 1 - smoothstep(0.93, 1, melt)
+					else:
+						var rise := fposmod(age * 0.85 + n / 6.0, 1)
+						pos += Vector3(home.x, 0.06 + rise * 0.56, 0.16 * sin(n * 4.0))
+						stretch *= 0.5 + rise
+						alpha *= sin(rise * PI)
+				"abducted":
+					var beam := smoothstep(0.12, 0.61, age) * (1 - smoothstep(1.95, 2.32, age))
+					var lift := smoothstep(0.61, 2.09, age)
+					var top := 0.79 + 0.035 * sin(age * 6)
+					match role:
+						"Saucer":
+							pos = Vector3(0, top + 0.08, 0)
+							rot.y = age * 3
+						"Beam":
+							var height := (top + 0.58) * beam
+							pos = Vector3(0, top - height / 2, 0)
+							stretch.y = maxf(0.001, height / (0.76 * ps[q].k))
+							alpha *= 0.14 * beam
+						"Halo":
+							var rise := fposmod(age * 0.76 + n * 0.25, 1)
+							pos = Vector3(0, lerpf(-0.56, top, rise), 0)
+							stretch *= 1 - 0.64 * rise
+							alpha *= 0.65 * beam * sin(PI * rise)
+						"Passenger":
+							pos = Vector3(0, lerpf(-0.31, top, lift), 0)
+							rot.z = 0.55 * sin(5 * lift)
+							rot.y = lift * TAU
+							alpha *= 1 - smoothstep(0.78, 1, lift)
 				"swish":
 					if home.y > 0.18 * 0.55:
 						pos.y += (1.5 * (1 - _ease(age / 0.9)) - 0.8 * _ease((age - 0.85) / 0.9)) * 0.55
@@ -963,7 +1063,9 @@ func _kills(dt: float) -> void:
 					rot.z = drift * sin(q * 2.4) * 0.35
 			part.position = pos
 			part.rotation = rot
-			V3Actors.fade(part, fade)
+			if authored:
+				part.scale = stretch * ps[q].k
+			V3Actors.fade(part, alpha)
 		# the halo and the ground ring
 		var hc := Color(0.53, 0.88, 0.92, exp(-age * 4) * birth * 0.85 * fade)
 		_q(buf_add, node.position, (2 + age * 2) * 0.55, hc)

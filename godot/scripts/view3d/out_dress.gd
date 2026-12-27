@@ -151,19 +151,37 @@ func build(g: V3Mesh) -> void:
 				_planks(g, F)
 				_reeds(g, F, 0.2, 4)
 		"quarry":
+			var upgraded: bool = S.quarry != null and S.quarry.soil != null
 			F = _want(g, "headframe", 0, 2, cx)
 			if not F.is_empty():
-				_headframe(g, F)
+				if upgraded:
+					S.quarry.place(g,F,"hoist_tower",0.04,0.12,1.92,0.86,2.08)
+					if S.winter != null:
+						S.winter.piece(g,"snowdrift",_p(F,0.36,0.49,0),Vector3(0.6,0.2,0.69))
+						g.disc(_p(F,1,0.54,0).x,_p(F,1,0.54,0).z,0.47,0.4,0.007,Color("#99633f"),10)
+				else:
+					_headframe(g, F)
 			F = _want(g, "site hut and warning board", 0, 3, cx + 5.0, 2)
 			if not F.is_empty():
-				_hut(g, F, Color("#5a5348"), Color("#3a3631"))
-				_board(g, F, 2.5)
+				if upgraded:
+					S.quarry.place(g,F,"shift_cabin",0.02,0.14,2.08,0.84,1.33)
+					S.quarry.place(g,F,"traffic_beacon",2.18,0.14,0.78,0.3,0.88)
+				else:
+					_hut(g, F, Color("#5a5348"), Color("#3a3631"))
+					_board(g, F, 2.5)
 			F = _want(g, "ore staging", 1, 2, cy, 2)
 			if not F.is_empty():
-				_ore(g, F)
+				if upgraded:
+					S.quarry.place(g,F,"ore_hopper",0.06,0.16,1.76,0.82,1.09)
+				else:
+					_ore(g, F)
 			F = _want(g, "ore staging", 0, 2, cx - 5.0, 2)
 			if not F.is_empty():
-				_ore(g, F)
+				if upgraded:
+					S.quarry.place(g,F,"gate_valve",0.03,0.18,0.95,0.56,0.73)
+					S.quarry.place(g,F,"freight_crate",1.14,0.16,0.8,0.79,0.75)
+				else:
+					_ore(g, F)
 		"frost":
 			F = _want(g, "expedition shelter", 0, 2, cx + 4.0)
 			if not F.is_empty():
@@ -298,10 +316,18 @@ func _cart(g: V3Mesh, F: Array) -> void:
 
 ## a flood gauge: a tall post banded light and dark, a red mark where the last flood came to
 func _gauge(g: V3Mesh, F: Array, u: float) -> void:
+	if S.winter != null:
+		_box(g,F,u-0.08,u+0.08,0.33,0.47,1.08,1.12,Color("#cadce4"))
 	for i in 8:
 		_box(g, F, u - 0.04, u + 0.04, 0.36, 0.44, i * 0.13, (i + 1) * 0.13, Color("#d8d2bc") if i % 2 == 0 else Color("#2a2c2e"))
 	_box(g, F, u - 0.06, u + 0.06, 0.34, 0.46, 0.62, 0.65, Color("#b8402e"))
 	_box(g, F, u - 0.06, u + 0.06, 0.34, 0.46, 1.04, 1.08, Color("#4a3a28"))
+	if S.river_art:
+		for tick in 15:
+			var h := 0.065 * (tick + 1)
+			var length := 0.075 if tick % 2 else 0.04
+			_box(g, F, u - 0.04, u - 0.04 + length, 0.351, 0.36, h, h+0.014, Color("#e9a842"))
+		_box(g, F, u-0.05, u+0.05, 0.35, 0.45, 0, 0.22, Color("#3f4339"))
 
 
 ## a hand winch on a frame, its rope run toward the bridge
@@ -313,6 +339,12 @@ func _winch(g: V3Mesh, F: Array, u: float) -> void:
 	g.bar(_p(F, u, 0.74, 0.4), _p(F, u, 0.84, 0.4), 0.014, Color("#5b6063"))
 	g.bar(_p(F, u, 0.84, 0.4), _p(F, u, 0.84, 0.26), 0.014, Color("#5b6063"))
 	g.bar(_p(F, u, 0.5, 0.42), _p(F, u - 0.5, 0.06, 0.05), 0.008, Color("#b8ac8c"))
+	if S.river_art:
+		for d in [0.32, 0.68]:
+			g.bar(_p(F,u,d,0.4), _p(F,u,d+0.034,0.4), 0.098, Color("#8f4f30"))
+		for k in 6:
+			var d := 0.365 + k * 0.05
+			g.bar(_p(F,u,d,0.4), _p(F,u,d+0.039,0.4), 0.072, Color("#c4a472"))
 
 
 ## sandbags, two courses, the far end slumped where the water got through
@@ -333,6 +365,14 @@ func _reeds(g: V3Mesh, F: Array, u: float, n: int) -> void:
 	for i in n:
 		var a := vh(int(F[0].x) + i, int(F[0].z), 20 + i)
 		var p := _p(F, u + a * 0.25, 0.75 + 0.2 * fposmod(a * 7.0, 1.0), 0)
+		if S.river_art:
+			var tip := p + Vector3((a-0.5)*0.15, 0.31+a*0.24, 0.04)
+			g.bar(p, tip, 0.009, Color("#798845"))
+			g.bar(tip, tip+Vector3.UP*0.08, 0.019, Color("#945124"))
+			for side in [-1,1]:
+				var bend := p + Vector3(side*0.06, 0.21, 0.015)
+				g.tri(p, bend, bend+Vector3(side*0.06, 0.075+a*0.1, 0.04), Color("#617739"))
+			continue
 		g.bar(p, p + Vector3((a - 0.5) * 0.08, 0.3 + a * 0.2, 0.02), 0.01, Color("#4f6a3a") if i % 2 else Color("#6a7a44"))
 
 
@@ -346,6 +386,9 @@ func _planks(g: V3Mesh, F: Array) -> void:
 
 ## the pit's headframe: four legs to a crown, braces, the sheave and its cable
 func _headframe(g: V3Mesh, F: Array) -> void:
+	if S.winter != null:
+		g.disc(_p(F,1,0.54,0).x,_p(F,1,0.54,0).z,0.39,0.36,0.008,Color("#886047"),9)
+		S.winter.piece(g,"snowdrift",_p(F,0.46,0.57,0),Vector3(0.64,0.24,0.66))
 	var st := Color("#4a453e")
 	var top := 1.7
 	for q in [[0.3, 0.2], [1.7, 0.2], [0.3, 0.9], [1.7, 0.9]]:
@@ -391,6 +434,9 @@ func _ore(g: V3Mesh, F: Array) -> void:
 
 ## an expedition tent: two slopes to a ridge, a dark mouth toward the yard, guy ropes to pegs, snow on the ridge
 func _tent(g: V3Mesh, F: Array) -> void:
+	if S.winter != null:
+		S.winter.piece(g,"ridge_shelter",_p(F,1.0,0.53,0),Vector3(1.74,0.91,0.81),0.0 if F[1].x>0 else PI*0.5)
+		return
 	var col := Color("#c8683a")
 	var a0 := _p(F, 0.3, 0.25, 0)
 	var a1 := _p(F, 1.7, 0.25, 0)

@@ -198,6 +198,9 @@ func _light(_dt: float) -> void:
 		sun.light_energy += day * (0.10 + 0.12 * warm)
 		env.ambient_light_color = Color(0.79,0.86,1.0).lerp(Color(0.77, 0.88, 1.0), day)
 		env.ambient_light_energy += day * 0.035
+		if sim.map_id == "river":
+			env.ambient_light_color = env.ambient_light_color.lerp(Color(0.68, 0.87, 0.96), day)
+			sun.light_color = sun.light_color.lerp(Color(1.0, 0.94, 0.82), day * (1.0 - warm) * 0.55)
 	sun.shadow_enabled = Quality3D.shadows > 0 and not inspector.underground
 	fill.light_energy = 0.9
 	if inspector.underground:
@@ -210,7 +213,9 @@ func _light(_dt: float) -> void:
 
 
 func use_yard_light() -> bool:
-	return sim.map_id == "yard" and not sim.is_frost() and sim.pvp() == ""
+	if sim.pvp() != "" or sim.is_frost():
+		return false
+	return sim.map_id == "yard" or (sim.map_id == "river" and world.river_art and not sim.campaign())
 
 
 ## the world's labels in 3D mode, on the main canvas under the night shade (as the 2D draws them in the scene):

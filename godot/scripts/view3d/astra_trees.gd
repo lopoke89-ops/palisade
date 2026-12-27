@@ -19,9 +19,8 @@ var sim: Sim
 var lists := {}                           # mesh name -> [transforms, customs, shadow mode]
 
 
-## a builder for this map, or null (a file failed, or not the Yard)
-static func for_sim(s: Sim) -> RefCounted:
-	if s.map_id != "yard" or s.is_frost():
+static func for_sim(s: Sim, river: bool = false) -> RefCounted:
+	if (s.map_id != "yard" and not river) or s.is_frost():
 		return null
 	_load()
 	if _meshes.is_empty():
@@ -154,6 +153,8 @@ func commit(root: Node3D, grade: bool) -> void:
 			var data: Color = L[2][k]
 			if grade:
 				data.a = 0.5 if L[0] == "YD_Snag_A_LOD0" else 1.0
+				if sim.map_id == "river":
+					data.a += 1.0
 			mm.set_instance_custom_data(k, data)
 			mm.set_instance_color(k, Color.WHITE)
 		var mi := MultiMeshInstance3D.new()

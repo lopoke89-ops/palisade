@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled, blend_mix, depth_draw_opaque;
 
 uniform float alpha = 1.0;
+uniform bool river = false;
 uniform float t = 0.0;
 uniform float sun_k = 0.5;
 varying vec3 wpos;
@@ -33,6 +34,17 @@ void fragment() {
 	c = mix(c, lin(vec3(0.588, 0.784, 0.863)), g * 0.3);
 	c *= 0.94 + 0.06 * sin(wpos.x * 3.1 + wpos.z * 1.7 + t * 1.3);
 	ALBEDO = c;
+	if (river) {
+		vec2 origin = floor((UV2+0.5)/16.0);
+		f = clamp(wpos.xz - origin, vec2(0.0), vec2(1.0));
+		float flags = UV2.y - origin.y * 16.0;
+		vec4 bank = mod(floor((flags + 0.5) / vec4(1.0, 2.0, 4.0, 8.0)), 2.0);
+		vec4 d = vec4(f.x, 1.0-f.x, f.y, 1.0-f.y) + (1.0-bank);
+		float edge = min(min(d.x,d.y), min(d.z,d.w));
+		float surge = sin(wpos.z * 20.0 - t * 3.0 + sin(wpos.x * 12.0));
+		float foam = 1.0 - smoothstep(0.0, 0.06 + surge * 0.025, edge);
+		ALBEDO = mix(vec3(0.15, 0.375, 0.41) + 0.025 * surge, vec3(0.7, 0.82, 0.76), foam * 0.75 + g * 0.35);
+	}
 	ALPHA = alpha;
 }
 

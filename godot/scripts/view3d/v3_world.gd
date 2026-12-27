@@ -17,6 +17,17 @@ const AstraGround := preload("res://scripts/view3d/astra_ground.gd")
 const AstraTrees := preload("res://scripts/view3d/astra_trees.gd")
 const AstraTimber := preload("res://scripts/view3d/astra_timber.gd")
 var timber_active := false
+var river_art := false
+const QuarryKit := preload("res://scripts/view3d/astra_quarry.gd")
+var quarry: QuarryKit
+const WinterKit := preload("res://scripts/view3d/astra_winter.gd")
+var winter: WinterKit
+const StreetKit := preload("res://scripts/view3d/astra_city.gd")
+var street: StreetKit
+var ground: V3Mesh   # the quarry's ground as last built, and where each tile's vertices start in it (_patch_ground)
+var ground_cuts := PackedInt32Array()
+var ground_terr: Array = []
+var ground_mi: MeshInstance3D
 const SUN_K := 0.2   # with the ambient (View3D.AMBIENT) a lit face shows its 2D colour
 
 var tunnels: UsView3D
@@ -165,6 +176,16 @@ func c(h: String) -> Color:
 
 # ---------------------------------------------------------------- the frame
 
+## Keep the original presentation as a complete fallback in stripped builds.
+func _river_ready(winter_chapter := false) -> bool:
+	if sim.map_id != "river" or (sim.campaign() and not winter_chapter) or sim.pvp() != "" or sim.N not in [16, 24] or block_atlas == null:
+		return false
+	for file in AstraGround.MAPS.values() + AstraTrees.FILES + AstraTimber.FILES + ["forts.glb", "blocks.png"]:
+		if not ResourceLoader.exists(AstraGround.DIR.path_join(file)):
+			return false
+	return true
+
+
 func frame(dt: float) -> void:
 	t += dt
 	frame_n += 1
@@ -172,7 +193,27 @@ func frame(dt: float) -> void:
 	var mk := "%s|%d|%d|%d|%d" % [sim.map_id, sim.N, m.game_n, 1 if sim.casino() else 0, int(sim.game.us.level) if sim.understrip() else -1]
 	if mk != map_key or dirty:
 		forts = null
-		mat_wall.set_shader_parameter("use_blocks", block_atlas != null and sim.map_id == "yard" and not sim.is_frost() and sim.pvp() == "")
+		quarry = null
+		winter = null
+		street = null
+		if sim.map_id == "city":
+			var city_art := StreetKit.new()
+			if city_art.setup(sim):
+				street = city_art
+		if sim.is_frost() or sim.campaign():
+			var season := WinterKit.new()
+			if season.setup(sim):
+				winter = season
+		river_art = _river_ready(winter != null)
+		if sim.map_id == "quarry":
+			var kit := QuarryKit.new()
+			if kit.setup(sim,QuarryKit.FILE,winter != null):
+				quarry = kit
+		if river_art and mk != map_key:
+			flood_lv = 1.0 if sim.flood_on else 0.0
+		mat_water.set_shader_parameter("river", river_art)
+		mat_flood.set_shader_parameter("river", river_art)
+		mat_wall.set_shader_parameter("use_blocks", block_atlas != null and V.use_yard_light())
 		map_key = mk
 		dirty = false
 		terrain_size = -1
@@ -189,10 +230,10 @@ func frame(dt: float) -> void:
 		props.clear()
 		node_look.clear()
 		cache.clear()
-		timber_active = sim.map_id == "yard" and not sim.is_frost() and AstraTimber.available()
+		timber_active = (sim.map_id == "yard" or river_art) and AstraTimber.available()
 		scenery.build_map(map_root)
 	if terrain_size != sim.terr.size() or terrain_changes != sim.terr_log.size():
-		if terrain_size != sim.terr.size() or not _only_blast_doors_changed():
+		if terrain_size != sim.terr.size() or not (_only_blast_doors_changed() or _patch_ground()):
 			for ch in terr_root.get_children():
 				ch.queue_free()
 			_build_terrain()
@@ -215,6 +256,15 @@ func frame(dt: float) -> void:
 	mat_flood.set_shader_parameter("alpha", flood_lv * 0.7)
 	mat_flood.set_shader_parameter("t", t)
 	mat_water.set_shader_parameter("t", t)
+	if winter != null:
+		winter.outside.set_shader_parameter("snow_time", t)
+		winter.soil.set_shader_parameter("grid", 0.22 if m.settings.data.get("build",true) else 0.07)
+		winter.soil.set_shader_parameter("storm", sim.campaign() and sim.game.wave >= 13)
+	if quarry != null and quarry.soil != null:
+		quarry.soil.set_shader_parameter("clock_s", t)
+		quarry.soil.set_shader_parameter("grid", 0.22 if m.settings.data.get("build",true) else 0.08)
+	if river_art:
+		mat_water.set_shader_parameter("flood", flood_lv)
 	if flood_mi != null:
 		flood_mi.visible = flood_lv > 0.02
 	scenery.frame(dt)
@@ -290,6 +340,45 @@ func _only_blast_doors_changed() -> bool:
 			return false
 	return true
 
+## the quarry's floor falls in: only the tiles that changed are made again, in their places in the ground's mesh. The
+## result is what _build_terrain would make. False = build it all (a new map, or a rock or drum has gone)
+func _patch_ground() -> bool:
+	if quarry == null or ground == null or not is_instance_valid(ground_mi) or ground_terr.size() != sim.terr.size() or not quarry.reuse_props(sim):
+		return false
+	for k in sim.terr.size():
+		if sim.terr[k] == ground_terr[k]:
+			continue
+		var tile := V3Mesh.new()
+		tile.sim = sim
+		tile.anchor = ground.anchor
+		_quarry_tile(tile, k % sim.N, k / sim.N)
+		var by := ground.splice(ground_cuts[k], ground_cuts[k + 1], tile)
+		for q in range(k + 1, ground_cuts.size()):
+			ground_cuts[q] += by
+	ground_terr = sim.terr.duplicate()
+	ground_mi.mesh = ground.commit()
+	return true
+
+
+func _quarry_tile(g: V3Mesh, i: int, j: int) -> void:
+	var tt: int = sim.terr[j * sim.N + i]
+	var h := Pal.hash2(i, j)
+	var col: Color = m._ground_col(i, j, h)
+	if tt == PalMaps.T_PIT:
+		_pit(g, i, j, col)
+		quarry.lip(g, i, j)
+		return
+	g.quad(Vector3(i, 0, j), Vector3(i, 0, j + 1), Vector3(i + 1, 0, j + 1), Vector3(i + 1, 0, j), col)
+	quarry.slab(g, i, j, h, tt == PalMaps.T_CRACK)
+	var way := Scenery.is_ramp(sim, i, j)
+	if way:
+		quarry.ramp(g, i, j)
+	if tt == PalMaps.T_CRACK:
+		_crack(g, i, j)
+	elif tt != PalMaps.T_ROCK and tt != PalMaps.T_DRUM and h > 0.8 and not way:
+		g.disc(i + 0.7, j + 0.32, 0.08, 0.04, 0.003, Color("80776a"), 6)
+
+
 ## the ground of the yard (each map its own), its water and flood, bridges, pits, cracks, rocks and drums
 func _build_terrain() -> void:
 	tunnels = null
@@ -300,8 +389,8 @@ func _build_terrain() -> void:
 		tunnels.build()
 		return
 	var N: int = sim.N
-	var soil := AstraGround.for_sim(sim, false, SUN_K, 0.2)
-	if soil != null and soil.get_shader_parameter("has_detail"):
+	var soil := AstraGround.for_sim(sim, false, SUN_K, 0.2, river_art)
+	if soil != null and (river_art or soil.get_shader_parameter("has_detail")):
 		yard_soil = soil
 		soil.set_shader_parameter("contact_on", false)
 		if forts != null:
@@ -321,11 +410,22 @@ func _build_terrain() -> void:
 	var frost := sim.is_frost()
 	var city: bool = sim.map_id == "city"
 	var cas := sim.casino()
-	drums.clear()
+	var reuse := quarry != null and quarry.reuse_props(sim)
+	if not reuse:
+		drums.clear()
+	ground = g if quarry != null else null
+	ground_cuts.clear()
+	ground_terr = sim.terr.duplicate() if quarry != null else []
 	for j in N:
 		for i in N:
 			var k := j * N + i
 			var tt: int = sim.terr[k]
+			if quarry != null:
+				ground_cuts.append(g.size())
+				_quarry_tile(g, i, j)
+				if not reuse and (tt == PalMaps.T_ROCK or tt == PalMaps.T_DRUM):
+					_terr_item(pr, i, j, tt)
+				continue
 			var h := Pal.hash2(i, j)
 			if frost:
 				_frost_tile(g, pr, i, j)
@@ -333,6 +433,8 @@ func _build_terrain() -> void:
 					_terr_item(pr, i, j, tt)
 				continue
 			if tt == PalMaps.T_WATER or tt == PalMaps.T_BRIDGE:
+				if river_art:
+					w.anchor = shore_edges(i, j)
 				w.quad(Vector3(i, -0.04, j), Vector3(i + 1, -0.04, j), Vector3(i + 1, -0.04, j + 1), Vector3(i, -0.04, j + 1), m._ground_col(i, j, h))
 				g.quad(Vector3(i, -0.3, j), Vector3(i + 1, -0.3, j), Vector3(i + 1, -0.3, j + 1), Vector3(i, -0.3, j + 1), c("#10202a"))
 				if tt == PalMaps.T_BRIDGE:
@@ -343,13 +445,20 @@ func _build_terrain() -> void:
 				col = CasinoView.ground_col(m, i, j, h)
 			elif city:
 				col = CityView.ground_col(m, i, j, h)
+				if street != null:
+					street.paving(g,sim,i,j,tt)
 			else:
 				col = m._ground_col(i, j, h)
 			if tt == PalMaps.T_PIT:
 				_pit(g, i, j, col)
 				continue
+			if river_art:
+				g.anchor = Vector2(1 if tt == PalMaps.T_LOW else 0, 0)
 			g.quad(Vector3(i, 0, j), Vector3(i, 0, j + 1), Vector3(i + 1, 0, j + 1), Vector3(i + 1, 0, j), col)
 			if tt == PalMaps.T_LOW:
+				if river_art:
+					fl.anchor = shore_edges(i, j)
+					_bank_gravel(pr, i, j)
 				fl.quad(Vector3(i, 0.025, j), Vector3(i, 0.025, j + 1), Vector3(i + 1, 0.025, j + 1), Vector3(i + 1, 0.025, j), c("#23475a"))
 			if cas:
 				scenery.casino_floor_detail(g, i, j, col)
@@ -367,16 +476,29 @@ func _build_terrain() -> void:
 			elif h > 0.86 and yard_soil == null:
 				var off := (h - 0.9) * 40 * V3.PXH
 				g.disc(i + 0.5 + off * 0.7, j + 0.5 - off * 0.7, 6 * V3.PXH, 4.4 * V3.PXH, 0.003, col.lerp(Color8(84, 104, 64), 0.35), 9)
-	if yard_soil != null:
+	if yard_soil != null and not river_art:
 		_fence_grass(pr, N)
 	var am := g.commit()
+	ground_cuts.append(g.size())
+	if quarry != null and quarry.soil != null:
+		soil = quarry.soil
+	if winter != null and sim.map_id != "yard":
+		soil = winter.soil
+	if street != null:
+		soil = street.soil
 	var gmi := mesh_node(terr_root, am, soil if soil != null else mat_ground)
+	ground_mi = gmi
 	gmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if frost else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mat_ground.set_shader_parameter("grid", 0.0 if city or cas else 0.2)
 	if w.size() > 0:
 		mesh_node(terr_root, w.commit(), mat_water, false)
-	if pr.size() > 0:
-		mesh_node(terr_root, pr.commit(), mat_props)
+	if reuse:
+		mesh_node(terr_root, quarry.props, mat_props)
+	elif pr.size() > 0:
+		var prop_mesh := pr.commit()
+		if quarry != null:
+			quarry.props = prop_mesh
+		mesh_node(terr_root, prop_mesh, mat_props)
 	flood_mi = null
 	if fl.size() > 0:
 		flood_mi = mesh_node(terr_root, fl.commit(), mat_flood, false)
@@ -400,13 +522,76 @@ func _fence_grass(pr: V3Mesh, n: int) -> void:
 				pr.tri(root, root + Vector3(0.021, 0, -0.021), tip, shades[rng.randi_range(0, 3)])
 
 
+## UV2 packs the tile origin and four edge bits per axis (normal and flood).
+## Bridges span water, so no foam cuts across the channel at the deck.
+func shore_edges(i: int, j: int) -> Vector2:
+	var edges := Vector2.ZERO
+	var bit := 1
+	for dir in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var x: int = i + dir.x
+		var z: int = j + dir.y
+		var tile := sim.t_at(x, z) if sim.inb(x, z) else (PalMaps.T_WATER if Scenery.out_water(sim, x, z) else PalMaps.T_GROUND)
+		if tile != PalMaps.T_WATER and tile != PalMaps.T_BRIDGE:
+			edges.x += bit
+			if tile != PalMaps.T_LOW:
+				edges.y += bit
+		bit *= 2
+	return Vector2(i, j) * 16 + edges
+
+
+## Gravel sits below the flood surface, entirely on the bank side of a wet edge.
+func _bank_gravel(pr: V3Mesh, i: int, j: int) -> void:
+	for dir in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if not sim.inb(i + dir.x, j + dir.y) or sim.t_at(i + dir.x, j + dir.y) != PalMaps.T_WATER:
+			continue
+		var normal := Vector2(dir)
+		var center := Vector2(i + 0.5, j + 0.5) + normal * 0.40
+		for n in 8:
+			var h := Pal.hash2(i * 13 + n, j + 55)
+			var p := center + normal.orthogonal() * (n - 3.5) * 0.115 - normal * h * h * 0.16
+			var r := 0.018 + 0.048 * h
+			pr.disc(p.x, p.y, r, r * 0.72, 0.004, c("#41392d"), 6)
+			pr.disc(p.x - 0.008, p.y, r * 0.84, r * 0.59, 0.01, c("#6a6051").lerp(c("#a49b7e"), h), 6)
+
+
 func _bridge(pr: V3Mesh, i: int, j: int) -> void:
+	if winter != null:
+		_river_deck(pr, i, j)
+		for z in [0.08,0.92]:
+			pr.bar(Vector3(i+0.04,0.136,j+z),Vector3(i+0.96,0.136,j+z),0.017,c("#b1d3df"))
+		return
+	if river_art:
+		_river_deck(pr, i, j)
+		return
 	pr.box(i, j + 0.08, i + 1, j + 0.92, -0.05, 0.02, c("#5a4330"), c("#4a3626"), c("#3e2c1e"))
 	for s in range(1, 6):
 		var x := i + s / 6.0
 		pr.box(x - 0.012, j + 0.08, x + 0.012, j + 0.92, 0.02, 0.024, c("#2a1d12"), c("#2a1d12"), c("#2a1d12"))
 	for yy in [j + 0.08, j + 0.92]:
 		pr.box(i, yy - 0.02, i + 1, yy + 0.02, 0.02, 0.02 + 3 * V3.PXV * 1.4, c("#3a2a1c"), c("#2c2016"), c("#241a12"))
+
+
+## Same deck, rail and approach bounds. Six individually cut boards per tile.
+func _river_deck(pr: V3Mesh, i: int, j: int) -> void:
+	var iron := c("#37454a")
+	var end := c("#64402b")
+	pr.box(i, j+0.08, i+1, j+0.92, -0.05, 0.0, c("#372b24"), end, end)
+	for n in 6:
+		var x := i + n / 6.0
+		var h := Pal.hash2(i * 6 + n, j)
+		var plank := c("#956039").lerp(c("#cf9661"), h)
+		if winter != null:
+			plank = plank.lerp(c("#37434b"),0.62 if n==0 or n==5 else 0.28)
+		var y := 0.018 + h * 0.004
+		pr.box(x+0.006, j+0.08, x+0.16, j+0.92, 0.0, y, plank, end, end)
+		for z in [j+0.16, j+0.84]:
+			pr.disc(x+0.08, z, 0.018, 0.018, y+0.002, iron, 6)
+		pr.tri(Vector3(x+0.03,y+0.001,j+0.2), Vector3(x+0.04,y+0.001,j+0.2), Vector3(x+0.05,y+0.001,j+0.5+h*0.3), plank.darkened(0.24))
+	for z in [j+0.08, j+0.92]:
+		var top := 0.02 + 3 * V3.PXV * 1.4
+		pr.box(i, z-0.02, i+1, z+0.02, 0.02, top, c("#dfad76"), end, end)
+		for x in [i+0.08, i+0.86]:
+			pr.box(x, z-0.02, x+0.06, z+0.02, 0.02, top+0.001, iron, iron, iron)
 
 
 ## a pit blown in the quarry floor: a dark hole with its far walls showing (the 2D's north and west faces)
@@ -426,6 +611,21 @@ func _pit(g: V3Mesh, i: int, j: int, col: Color) -> void:
 
 
 func _crack(g: V3Mesh, i: int, j: int) -> void:
+	if quarry != null:
+		var root := Vector2(i, j)
+		var mid := root + Vector2(0.39 + Pal.hash2(i,j)*0.2, 0.4 + Pal.hash2(j,i)*0.2)
+		var angle := TAU * Pal.hash2(i+17,j+7)
+		for branch in 3:
+			var dir := Vector2.from_angle(angle + branch*2.1 + Pal.hash2(i+branch,j)*0.51)
+			var end := root + Vector2(0.5,0.5) + dir * (0.45 / maxf(absf(dir.x),absf(dir.y)))
+			var offset := dir.orthogonal() * (0.045 + Pal.hash2(j+branch,i)*0.06)
+			var kink := mid.lerp(end, 0.42) + offset
+			var fork := mid.lerp(end, 0.67) - offset*0.3
+			_line(g, mid, kink, 0.079, Color("b18b67"), 0.004)
+			_line(g, mid, kink, 0.051, Color("1b1313"), 0.006)
+			_line(g, kink, fork, 0.038, Color("1b1313"), 0.006)
+			_line(g, fork, end, 0.024, Color("1b1313"), 0.006)
+		return
 	var p := Vector2(i + 0.2 + Pal.hash2(i, j + 3) * 0.2, j + 0.25 + Pal.hash2(i + 9, j) * 0.2)
 	var dark := Color8(30, 24, 20)
 	for s in 4:
@@ -446,6 +646,15 @@ func _terr_item(pr: V3Mesh, i: int, j: int, tt: int) -> void:
 	if tt == PalMaps.T_ROCK:
 		var hr := Pal.hash2(i + 3, j + 17)
 		var h0 := b + V3.WALL_H * (0.75 + hr * 0.3)
+		if winter != null and sim.is_frost():
+			var cap := h0-b+V3.WALL_H*(0.25+hr*0.2)
+			winter.piece(pr,"snow_shelf",Vector3(i+0.49,b,j+0.5),Vector3(0.82,cap,0.76))
+			return
+		if quarry != null:
+			var height := h0 - b + V3.WALL_H * (0.25 + hr * 0.2)
+			quarry.stamp(pr, 1 if hr > 0.45 else 2, Vector3(i+0.08,b,j+0.12), Vector3(0.82,height,0.76))
+			quarry.stamp(pr, 3, Vector3(i+0.12,b,j+0.67), Vector3(0.72,0.11,0.26))
+			return
 		pr.box(i + 0.08, j + 0.12, i + 0.9, j + 0.88, b, h0, c("#6b655b"), c("#4e4a43"), c("#3c3934"))
 		pr.box(i + 0.2 + hr * 0.2, j + 0.2, i + 0.7 + hr * 0.2, j + 0.62, h0, h0 + V3.WALL_H * (0.25 + hr * 0.2), c("#787166"), c("#58534b"), c("#45413b"))
 		return
@@ -453,6 +662,11 @@ func _terr_item(pr: V3Mesh, i: int, j: int, tt: int) -> void:
 	var hh := V3.WALL_H * 0.9
 	var cx := i + 0.5
 	var cz := j + 0.5
+	if quarry != null:
+		var radius := r + 0.006
+		quarry.stamp(pr, 0, Vector3(cx-radius,b,cz-radius), Vector3(radius*2,hh,radius*2))
+		drums.append([cx, cz, b + hh])
+		return
 	pr.prism(cx, cz, r, b, b + hh, c("#3b2f24"), c("#1a1411"), 10)
 	for f in [0.33, 0.66]:
 		pr.prism(cx, cz, r + 0.006, b + hh * f - 0.02, b + hh * f + 0.02, c("#2a211a"), c("#2a211a"), 10)
@@ -470,12 +684,16 @@ func _frost_tile(g: V3Mesh, pr: V3Mesh, i: int, j: int) -> void:
 	var yn := (z + (1 if r else 0)) * T
 	var ys := z * T
 	var top := c("#acc9d8") if r else (c("#dceaf0") if h > 0.55 else c("#c8dee8"))
+	if winter != null and r:
+		top = c("#75a6be")
 	g.quad(Vector3(i, yn, j), Vector3(i, ys, j + 1), Vector3(i + 1, ys, j + 1), Vector3(i + 1, yn, j), top)
 	var lowS: int = (sim.heights[k + N] + (1 if sim.connectors[k + N] != 0 else 0)) if j + 1 < N else 0
 	var lowE: int = sim.heights[k + 1] if i + 1 < N else 0
 	var lowW: int = sim.heights[k - 1] if i > 0 else 0
 	var lowN: int = sim.heights[k - N] if j > 0 else 0
 	if z > lowS:
+		if winter != null:
+			winter.snowline(pr,i,j,ys,lowS*T)
 		g.quad(Vector3(i, lowS * T, j + 1), Vector3(i + 1, lowS * T, j + 1), Vector3(i + 1, ys, j + 1), Vector3(i, ys, j + 1), c("#435b6a"))
 		_bar_edge(pr, Vector3(i, ys + 0.008, j + 1), Vector3(i + 1, ys + 0.008, j + 1), c("#dcebf1"))
 		pr.bar(Vector3(i + 0.2, ys, j + 1.004), Vector3(i + 0.35, lowS * T, j + 1.004), 0.006, c("#719aaa"))
@@ -748,7 +966,18 @@ func _node(g: V3Mesh, n: Dictionary, layers: int) -> void:
 	var hz := sim.height_at(i + 0.5, j + 0.5) * V3.TER
 	var WH := V3.WALL_H
 	var P := V3.PXV
+	if winter != null and sim.is_frost():
+		if n.type == 0 and layers > 0:
+			winter.piece(g,"sleeper_stack",Vector3(i+0.5,hz,j+0.5),Vector3(0.64,layers*5*P,0.56))
+			return
+		if n.type == 2:
+			winter.piece(g,"pipe_stock",Vector3(i+0.51,hz,j+0.5),Vector3(0.78,WH*0.8,0.8))
+			return
 	if n.type == 0:
+		if layers > 0 and quarry != null and quarry.soil != null:
+			var f := [Vector3(i,hz,j+1), Vector3.RIGHT, Vector3.FORWARD]
+			quarry.place(g,f,"sleeper_stack",0.18,0.22,0.64,0.56,layers*5*P)
+			return
 		if layers == 0:
 			g.box(i + 0.3, j + 0.4, i + 0.7, j + 0.55, hz, hz + 2 * P, c("#6b4a28"), c("#4f361d"), c("#3e2a16"))
 			return
@@ -768,8 +997,30 @@ func _node(g: V3Mesh, n: Dictionary, layers: int) -> void:
 			glow.a = 0.6   # lit: the world shader makes it glow
 			_face_oval(g, i + 0.5, j + 0.906, hz + WH * 0.27, 3.4 * V3.PXH * 1.5, 4.5 * P, glow)
 		g.box(i + 0.55, j + 0.15, i + 0.8, j + 0.4, hz + WH * 1.05, hz + WH * 1.95, cs[0], cs[1], cs[2])
+		if quarry != null and quarry.soil != null:
+			var iron := c("#443d3c")
+			var trim := c("#766258") if lk else c("#ba7041")
+			for y in [0.04,0.91]:
+				var base: float = hz + WH*y
+				g.box(i+0.089,j+0.089,i+0.911,j+0.911,base,base+0.052,trim,iron,iron.darkened(0.2))
+			for y in [1.15,1.68,1.86]:
+				var base: float = hz + WH*y
+				g.box(i+0.53,j+0.13,i+0.82,j+0.42,base,base+0.042,iron,trim,iron)
+			g.disc(i+0.675,j+0.275,0.094,0.094,hz+WH*1.95+0.004,Color("191b21"),8)
+			for z in [0.2,0.8]:
+				g.bar(Vector3(i+0.905,hz,j+z),Vector3(i+0.905,hz+WH,j+z),0.039,iron)
+			for x in [0.18,0.82]:
+				g.bar(Vector3(i+x,hz,j+0.905),Vector3(i+x,hz+WH,j+0.905),0.039,iron)
+			for q in 4:
+				g.bar(Vector3(i+0.91,hz+WH*(0.29+q*0.11),j+0.32),Vector3(i+0.91,hz+WH*(0.29+q*0.11),j+0.68),0.028,iron)
 	else:
 		var cs := [c("#5d6262"), c("#454a4a"), c("#353939")] if n.locked else [c(Pal.MAT[2].top), c(Pal.MAT[2].l), c(Pal.MAT[2].r)]
+		if quarry != null and quarry.soil != null:
+			var f := [Vector3(i,hz,j+1), Vector3.RIGHT, Vector3.FORWARD]
+			quarry.place(g,f,"pipe_stock",0.12,0.1,0.78,0.8,WH*0.72)
+			for x in [0.19,0.79]:
+				g.box(i+x,j+0.12,i+x+0.05,j+0.89,hz+WH*0.716,hz+WH*0.8,cs[0],cs[1],cs[2])
+			return
 		g.box(i + 0.12, j + 0.2, i + 0.62, j + 0.7, hz, hz + WH * 0.5, cs[0], cs[1], cs[2])
 		g.box(i + 0.45, j + 0.1, i + 0.9, j + 0.55, hz, hz + WH * 0.8, cs[0], cs[1], cs[2])
 		g.box(i + 0.3, j + 0.55, i + 0.85, j + 0.9, hz, hz + WH * 0.3, cs[0], cs[1], cs[2])
