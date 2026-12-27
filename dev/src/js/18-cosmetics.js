@@ -356,7 +356,7 @@ function crc32(s){let c,crc=~0;for(let i=0;i<s.length;i++){c=(crc^s.charCodeAt(i
 const b64e=s=>btoa(unescape(encodeURIComponent(s))),b64d=s=>decodeURIComponent(escape(atob(s)));
 function exportSave(){
   const L={owned:locker.owned,eq:locker.eq,cases:locker.cases,bag:locker.bag,shards:locker.shards,prog:locker.prog,st:locker.st};
-  const c={name:cfg.name||'',volume:cfg.volume,music:cfg.music,shake:cfg.shake,haptics:cfg.haptics,fps:cfg.fps,fpsMode:cfg.fpsMode,tips:cfg.tips,build:cfg.build};
+  const c={name:cfg.name||'',volume:cfg.volume,music:cfg.music,shake:cfg.shake,hitMark:cfg.hitMark,haptics:cfg.haptics,fps:cfg.fps,fpsMode:cfg.fpsMode,tips:cfg.tips,build:cfg.build};
   const body=b64e(JSON.stringify({v:1,at:new Date().toISOString(),locker:L,best:loadBest(),cfg:c}));
   return SAVE_TAG+'.'+body+'.'+crc32(body);
 }
@@ -380,7 +380,7 @@ function restoreSave(d){
 }
 function restoreExtras(d){
   if(d.best&&typeof d.best==='object')try{localStorage.setItem(BEST_KEY,JSON.stringify(d.best))}catch(e){}
-  if(d.cfg&&typeof d.cfg==='object'){for(const k of['name','volume','music','shake','haptics','fps','tips','build'])if(d.cfg[k]!==undefined&&typeof d.cfg[k]===typeof cfg[k])cfg[k]=d.cfg[k];if(['auto','30','60'].includes(d.cfg.fpsMode))cfg.fpsMode=d.cfg.fpsMode;saveCfg();applyCfg()}
+  if(d.cfg&&typeof d.cfg==='object'){for(const k of['name','volume','music','shake','hitMark','haptics','fps','tips','build'])if(d.cfg[k]!==undefined&&typeof d.cfg[k]===typeof cfg[k])cfg[k]=d.cfg[k];if(['auto','30','60'].includes(d.cfg.fpsMode))cfg.fpsMode=d.cfg.fpsMode;saveCfg();applyCfg()}
 }
 let saveMode='',savePending=null;
 function openSaveOv(mode){

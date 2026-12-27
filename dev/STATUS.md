@@ -1,5 +1,78 @@
 # PALISADE project status
 
+## v0.12.6: real sounds, hits you can feel, raiders that move like people (December 27, 2026)
+
+One update. It was built on a branch as three (v0.12.6 to v0.12.8); nothing between v0.12.5 and this was ever live. Protocol stays
+`yard-31`, no server change.
+
+**Audit before release (Windows, Node 20.10).** Every code change was read, and rebuilding the page from source gave the same page.
+The full suite passed 109 of 125 on the first run; the other 16 passed on reruns. Fifteen of them needed this PC set up: Unix line
+endings in `dev/supabase`, `dev/plans` and `dev/data`, `NODE_OPTIONS=--experimental-detect-module`, and the relay's `ws` package.
+The last, `controller`, now and then misses a 70 ms button press on this PC, on v0.12.5 too. A raid at desktop and phone size held
+60 frames a second, as v0.12.5 did (a PC browser at phone size, not a real phone). Rooms mixing this with v0.12.5 agreed on raiders,
+kills and pay, both ways round. Desktop: `sim_test` and `sfx_test` pass; `client_test` fails the same two locker checks as before.
+
+### Real sound effects, placed left and right
+
+- **Real recordings.** 38 sounds (109 takes) are now mixed from recordings instead of synthesized: every gun, reloads, blasts,
+  bullets on wood / brick / metal, building, footsteps, water, rock, electricity. All sources are CC0; the list, the mixes and how
+  to change one are in [`dev/audio/sfx/README.md`](audio/sfx/README.md). Warning cues, menus, the casino, tracers and kill effects
+  stay as they were.
+- **Left and right.** Every sound in the world, warning cues included, comes from the side of the screen it happens on (`sfxPan` in
+  `03-audio.js`). Your own shots stay in the middle. A recorded sound far away is also duller, on top of the walls that already muffled it.
+- **A limiter** before the speakers, so a big fight doesn't crackle. Quiet sound is unchanged.
+- **Fixed:** the Understrip boss's sidearm played a sound that didn't exist (`pistol`), so it was silent.
+- **Cost:** one more download on the first tap (about 1 MB), cached for offline play; about 13 MB of memory once decoded (6.5 MB on
+  consoles). Until it's in, or if it fails, the synthesized sounds play. No protocol change (`yard-31`): players on both versions can
+  play together.
+- **Checks:** `sfx_recorded.js` (in `suite.txt`) reads the actual output: sides, middle, distance, peak level, both formats, the
+  fallback. The mix was balanced by measurement, not by ear, so it still needs a listen.
+- The desktop (Godot) game got them too; see below.
+
+### Hits you can feel
+
+- **Raiders fall.** A raider who dies is knocked down the way he was hit, lies there a moment and fades, where he used to vanish.
+  A blast throws him. Bosses drawn as people fall too; drones, the raft boss and the four Understrip bosses keep their own endings.
+- **Hit marker.** A mark at your crosshair and a quiet tick when your shot lands: white for a hit, small and blue when a shield
+  stops it, bigger and red for a kill, gold for a boss. Grenades count. Settings > FEEL > Hit markers turns it off.
+- **Jolt.** A struck raider is drawn a few pixels back for a moment. Reduce Motion turns this off.
+- **Held breath.** The game slows for about .05 s on a sniper or shotgun kill, .07 s when a blast drops two or more and .15 s on a
+  boss. Solo only, at most once every .3 s, off with SCREEN SHAKE at 0 or Reduce Motion.
+- **All of it is picture and sound** (`07b-impact.js`): damage, pay and aim are unchanged. Protocol stays `yard-31`. The host tells
+  guests who fell (`d`) and what their own shot did (`~k`, `~K`, `~s`); older copies and the desktop game ignore all of these. In a
+  room hosted by an older copy or the desktop game, raiders still vanish and there are no kill marks.
+- **Fixed, live since v0.12.0: one UNDERSTRIP outfit slowed the drawing of everyone.** Characters are painted by background workers.
+  The UNDERSTRIP skins' and hats' painters weren't in the workers' code, so the first one seen made both workers stop for the rest
+  of the session, and every character was painted between frames. The painters now travel with them (`createUnderstripPainters`).
+- **Fixed:** the Antennae, Plume Crest and Neon Halo stood still in play (the list of looks that move is now one function,
+  `lookMoves`), and PLAY showed the last level's region (AREA 67) after a deep run.
+- **Checks:** `impact_feel.js` (solo, and a host with a guest) and `wardrobe_workers.js` (all 187 skins and hats) are in `suite.txt`.
+- **Not included:** the desktop (Godot) game's hits. Its sound is below.
+
+### Raiders move like people
+
+- **Who:** everyone drawn by `drawPerson`'s own figure: raiders, the bosses drawn as people, Delgado, the casino's staff. Players keep
+  their shaded figure. Every hat, weapon and tell (shield, medic kit, lit bottle, red boonie) is where it was.
+- **Movement.** Legs have knees and step the way he is really going, while the rest of him keeps his aim, so backing away or
+  sidestepping reads as that. He leans into a run, breathes when he stands, swings his arms if he has no gun, and his own shot kicks him.
+- **Body.** Elbows and hands, a torso that narrows side-on, shading from the upper left like the walls, a neck, eyes under the brim.
+- **Picture only** (`footwork` in `16-characters.js`): worked out from where he was drawn last and kept off the raider, so guests see it
+  too, also in a room hosted by an older copy. Protocol stays `yard-31`.
+- **Cost.** More lines to draw: about 1 ms a frame more with 25 raiders on screen and 2 to 3 ms with 60, on a machine without a graphics
+  card. In a crowd (over 24) or when frames are slow, the fine shading is left out. Not measured on a phone.
+- **Checks:** `raider_motion.js` (solo, every raider and boss, and a host with a guest) is in `suite.txt`.
+- **Fixed:** the casino's bartender was drawn with only legs showing (live too): the shelves behind the bar were painted over him.
+- **Not included:** the Custodian, the Gatekeeper and the Visitor keep their simple block models; the desktop (Godot) game.
+
+### Desktop (Godot): the recorded sounds
+
+- The Godot game plays the same recordings as v0.12.6: 36 sounds, 101 takes (5 MB of `.wav`), from the side they happen on, duller far
+  away, through a limiter. No protocol or gameplay change. Check: `godot/tests/sfx_test.gd` measures the engine's own output.
+- **For the graphics branch** (`codex/graphics-overhaul`): `pal_audio.gd` and `render_sfx.gd` merge into it without conflict. After merging, run
+  `python dev/audio/sfx/prepare_sfx.py desktop` once, so its new `step` gets the recording, and set `PalAudio.facing` to the camera's
+  yaw in the first and third person views.
+- No new Windows build was made.
+
 ## December 3: Xbox recognised without "Xbox" in the user agent, no touch, less memory ([PR #41](https://github.com/lopoke89-ops/palisade/pull/41))
 
 On a Series S, Edge closed the page (`SBOX_FATAL_MEMORY_EXCEEDED`) and still showed the touch sticks, so its user agent

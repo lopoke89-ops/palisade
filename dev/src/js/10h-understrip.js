@@ -129,7 +129,7 @@ function usChangeLevel(lv,guest=false){
   const U=game.us;US_RUN.level=lv;const L=layMap('understrip',game.size,'');
   walls=new Array(N*N).fill(null);debris=new Int8Array(N*N);dist=new Float32Array(N*N);nodes=[];cores=[];coreKs=new Set();core={team:'',i:-9,j:-9,hp:1,max:1,flash:0};coreK=-1;
   game.lay=L;game.flood={t:0,warned:false};floodOn=false;floodLv=0;
-  enemies=[];bullets=[];lobs=[];charges=[];rockets=[];fires=[];arcs=[];arcHaz.length=0;parts=[];flashes=[];floats=[];sacks=[];frostFields=[];
+  enemies=[];bullets=[];lobs=[];charges=[];rockets=[];fires=[];arcs=[];arcHaz.length=0;parts=[];flashes=[];floats=[];clearFallen();sacks=[];frostFields=[];
   let n=0;for(const p of players.values()){const s=L.starts[n++%L.starts.length];p.x=s[0];p.y=s[1];p.z=0;p.tp++;p.tx=p.x;p.ty=p.y;
     if(!p.alive){p.hp=p.max*(p.usDead?1:.25);p.alive=true;p.downed=false;p.usDead=false}p.ujT=0}
   Object.assign(U,{level:lv,exitT:0,lift:0,wipe:0,gate:0,flood:usFirstFlood(),floodT:0,rest:{x:L.starts[0][0],y:L.starts[0][1],ix:-1},lit:0,opened:0,chests:0,drops:[],flares:[],loot:[],eliteDown:[],

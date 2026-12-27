@@ -112,7 +112,7 @@ function drawCrosshair(p){
     g.lineWidth=lw;g.strokeStyle=cc;g.beginPath();g.arc(sx,sy,r,0,Math.PI*2);
     for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){g.moveTo(sx+dx*(r+2),sy+dy*(r+2));g.lineTo(sx+dx*(r+7),sy+dy*(r+7))}
     g.stroke()}
-  g.fillStyle=col;g.fillRect(sx-1,sy-1,2,2);g.restore();
+  g.fillStyle=col;g.fillRect(sx-1,sy-1,2,2);g.restore();drawHitMark(sx,sy);
 }
 // Locker thumbnails. Figures are framed from where the model really is (measured once on a small scratch canvas:
 // the whole body for skins, the head and what sits on it for headgear) and then painted straight at the canvas's

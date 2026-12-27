@@ -51,7 +51,8 @@ const Q = 'peerhost=127.0.0.1&peerport=9000&peerpath=/&debug=1', PORT = process.
     await H.waitForTimeout(1200);
     out.quarryGuest = await G.evaluate(() => { const P = __pal; return { pits: P.terr.filter(t => t === 5).length, lobKinds: P.lobs.map(l => l.k).sort().join(), types: [...new Set(P.enemies.map(e => e.type))].sort().join(),
       burrow: P.enemies.some(e => e.boss === 'foreman' && e.burrow) } });
-    await H.waitForTimeout(3500);
+    // the slab flies for 3 s of game time, which a loaded machine stretches: wait for it to land, then for the guest to have it
+    const slab = () => __pal.walls.some(w => w && w.slab); for (const x of [H, G]) await x.waitForFunction(slab, null, { timeout: 20000 }).catch(() => {});
     out.slabOnGuest = await G.evaluate(() => __pal.walls.some(w => w && w.slab));
     out.slabOnHost = await H.evaluate(() => __pal.walls.some(w => w && w.slab));
     await G.screenshot({ path: __dirname + '/out/v090_net_guest.png' });

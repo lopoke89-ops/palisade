@@ -20,7 +20,8 @@ const OPEN = () => { const P = __pal; for (let j = 4; j < P.N - 4; j++) for (let
   // V: aim east (mouse to the right of the soldier), roll west
   await place();
   await p.evaluate(() => { const q = __pal.player, s = __pal.scr(q.x + 3, q.y); __pal.setMouse(s[0], s[1], false) });
-  await frames(p, 2);
+  // the camera slides over to the new spot and the aim turns with it: wait until it holds still
+  await p.evaluate(() => new Promise(done => { let last = 9, n = 0; const f = () => { const a = __pal.player.aim; n = Math.abs(a.x - last) < 1e-4 ? n + 1 : 0; last = a.x; if (n > 10) done(); else requestAnimationFrame(f) }; f() }));
   out.aim = await p.evaluate(() => __pal.player.aim);
   const x0 = await p.evaluate(() => [__pal.player.x, __pal.player.y]);
   await p.keyboard.press('v');

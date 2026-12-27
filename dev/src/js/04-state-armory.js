@@ -5,7 +5,7 @@ let players=new Map(),myId='solo',nextId=1;   // every soldier in the yard; `pla
 let game={phase:'title',paused:false,time:0,wave:0,sel:0,piece:'wall',stats:{dropped:0,built:0,lost:0,repairs:0,revives:0}};
 let pick={cls:'soldier',diff:'normal',mode:'5',pvp:'coop',map:'yard',size:'std',oct:false};
 let demo=false,demoT=0,demoAcc=0;   // the menu's live background: Delgado alone against demo raids
-const cfg={volume:.8,music:.7,shake:1,haptics:true,fps:false,fpsMode:'auto',tips:true,name:'',build:true,msgTime:1,zoom:1,usBright:0,controls:'auto'};   // usBright: THE UNDERSTRIP's darkness floor, 0-3
+const cfg={volume:.8,music:.7,shake:1,hitMark:true,haptics:true,fps:false,fpsMode:'auto',tips:true,name:'',build:true,msgTime:1,zoom:1,usBright:0,controls:'auto'};   // usBright: THE UNDERSTRIP's darkness floor, 0-3
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('palisade.cfg.v1')||'{}'))}catch(e){}
 function saveCfg(){try{localStorage.setItem('palisade.cfg.v1',JSON.stringify(cfg))}catch(e){}}
 const light={L:.12,r:28,g:34,b:44,warm:0};
@@ -118,7 +118,7 @@ function award(own,e){
   if(demo)return;
   if(own==='dell'){for(const p of players.values())p.sal+=1;return}
   const p=players.get(own);if(!p)return;
-  const v=Math.round((BOUNTY[e.type]||4)*boSalvage(e))+(game.us?usBountyPlus(p,e):0);p.sal+=v;p.kills++;flt(e.x,e.y-.2,'+'+v,'#e2b436');killFx(e.x,e.y,p.cos.fx);
+  const v=Math.round((BOUNTY[e.type]||4)*boSalvage(e))+(game.us?usBountyPlus(p,e):0);p.sal+=v;p.kills++;flt(e.x,e.y-.2,'+'+v,'#e2b436');killFx(e.x,e.y,p.cos.fx);personal(p,'~k');
 }
 const myName=()=>(acct.state==='full'&&acct.name?acct.name.slice(0,12):(cfg.name||'').trim())||'Big U';
 // opt (v0.9.2): {gid: the shared game id, mods: modifier ids, job: One Job's class, guest: true on a guest's phone}
@@ -167,7 +167,7 @@ function newGame(roster,pvp='',opt={}){
   qm={x:3.5+off[0],y:11.5+off[1],hp:180,max:180,alive:true,revive:0,aim:{x:1,y:0},cd:0,sup:8,gt:0,work:0,job:'',next:-1,pathT:0,scanT:0,foe:null,walk:0,flash:0,mats:[24,0,0],hurt:9};
   if(pvp||mods.includes('alone')||L.casino||L.under)Object.assign(qm,{alive:false,gone:true,x:-9,y:-9});   // Delgado sits PvP (and On Your Own) out
   Object.assign(qm,{mode:'follow',completedRaids:0,layout:null,layoutAnchor:'',layoutSize:4,status:'Following host',bcd:0,C:{build:1,repair:1},face:{x:1,y:0},tp:0});
-  enemies=[];bullets=[];lobs=[];charges=[];parts=[];flashes=[];floats=[];sacks=[];rockets=[];fires=[];zaps=[];slashes=[];rings=[];chains=[];arcs=[];arcHaz.length=0;
+  enemies=[];bullets=[];lobs=[];charges=[];parts=[];flashes=[];floats=[];clearFallen();sacks=[];rockets=[];fires=[];zaps=[];slashes=[];rings=[];chains=[];arcs=[];arcHaz.length=0;
   const mode=['5','10','endless','blitz','campaign','blackout','casino','understrip'].includes(pick.mode)&&!(pick.mode==='casino'&&pvp)?pick.mode:'5';
   game={phase:pvp==='ffa'?'raid':'build',paused:false,wave:0,timer:pvp==='base'?PVP.truce:pvp==='ffa'?PVP.ffaTime:mode==='blackout'?BO.gather:mode==='casino'?1e9:40+Df.build,queue:[],qn:0,spawnT:0,sel:game.sel||0,piece:'wall',time:0,tip:0,gathered:0,C:player.C,Df,
     mode,waves:mode==='endless'?Infinity:mode==='blackout'?8:mode==='blitz'?BLITZ.waves:mode==='campaign'?CAMPAIGN.waves:+mode,rewarded:false,bosses:0,pvp,goal:PVP.ffaGoal,winner:'',chapter:0,
