@@ -23,6 +23,8 @@ var next_opt := {"map": "yard", "size": "std", "mode": "5", "diff": "normal", "m
 var audio := PalAudio.new()
 var v := IsoView.new()
 var parts: Array = []
+var kill_n := 0   # kill effects so far, and where the one going off now is (cemit marks its particles with both)
+var kill_at := Vector2.INF
 var cparts: Array = []   # kill-effect and tracer particles (the browser's emit kinds) and painted finishers
 var flashes: Array = []
 var rings: Array = []
@@ -3539,6 +3541,10 @@ func cemit(x: float, y: float, z: float, kind: String, thin: float = 1.0) -> Dic
 		"soul":
 			var l: float = 1.5 + R.call() * 0.5
 			p.merge({"vx": p.vx * 0.35, "vy": p.vy * 0.35, "vz": 26 + R.call() * 18, "grav": -4.0, "life": l, "max": l, "size": 6.5 + R.call() * 2, "h": R.call() * 9}, true)
+	if kill_at != Vector2.INF:   # which kill it belongs to, and where that was
+		p.kid = kill_n
+		p.kx = kill_at.x
+		p.ky = kill_at.y
 	cparts.append(p)
 	if cparts.size() > 600:
 		cparts = cparts.slice(cparts.size() - 600)
@@ -3551,6 +3557,13 @@ func kill_fx(x: float, y: float, id: String, quiet: bool = false) -> void:
 		return
 	if not quiet:
 		audio.play("kx_" + id, x, y)
+	kill_n += 1
+	kill_at = Vector2(x, y)
+	_kill_parts(x, y, id)
+	kill_at = Vector2.INF
+
+
+func _kill_parts(x: float, y: float, id: String) -> void:
 	var thin := 0.3 if cparts.size() > 480 else (0.6 if cparts.size() > 320 else 1.0)
 	var wh: float = v.WH / v.u
 	if id != "skull" and CosArt.life(id) > 0:
@@ -3704,23 +3717,27 @@ func _draw_cparts() -> void:
 	if cparts.is_empty():
 		return
 	var x := Ctx2D.new(cv)
-	var u := v.u
-	var t: float = sim.game.time
 	for q in cparts:
 		var g := iso(q.x, q.y)
-		if q.kind.begins_with("finish:"):
-			if v3 == null:   # in 3D the kill effect's model is the finisher
-				CosArt.paint_finish(x, q.kind.substr(7), 1.0 - q.life / q.max, u, g.x, g.y - q.z * u)
-			continue
-		if q.kind == "spider":
-			q.top = g.y - v.WH * 2.6
-		var py: float = g.y - q.z * u
-		if CosArt.paint_particle(x, q, g.x, py, u, t):
-			continue
-		var a: float = clampf(q.life / q.max, 0, 1)
-		if q.kind == "smoke":
-			cv.draw_circle(Vector2(g.x, py), q.size * u * (1.6 - a * 0.6), Color(CosFx.col(q.col), a * 0.5))
-		else:
-			var col := CosFx.col(q.col)
-			col.a *= minf(1, a * 1.5)
-			cv.draw_rect(Rect2(g.x - q.size * u / 2, py - q.size * u / 2, q.size * u, q.size * u), col)
+		paint_cpart(cv, x, q, g.x, g.y, v.u)
+
+
+## one of them on a canvas, over the ground point (gx, gy) at u pixels to the base pixel
+func paint_cpart(on: CanvasItem, x: Ctx2D, q: Dictionary, gx: float, gy: float, u: float) -> void:
+	var py: float = gy - q.z * u
+	if q.kind.begins_with("finish:"):
+		var id: String = q.kind.substr(7)
+		if v3 == null or not v3.fx.has_kill_model(id):   # in 3D the kill effect's model is the finisher, if it has one
+			CosArt.paint_finish(x, id, 1.0 - q.life / q.max, u, gx, py)
+		return
+	if q.kind == "spider":
+		q.top = gy - v.WH / v.u * 2.6 * u
+	if CosArt.paint_particle(x, q, gx, py, u, sim.game.time):
+		return
+	var a: float = clampf(q.life / q.max, 0, 1)
+	if q.kind == "smoke":
+		on.draw_circle(Vector2(gx, py), q.size * u * (1.6 - a * 0.6), Color(CosFx.col(q.col), a * 0.5))
+	else:
+		var col := CosFx.col(q.col)
+		col.a *= minf(1, a * 1.5)
+		on.draw_rect(Rect2(gx - q.size * u / 2, py - q.size * u / 2, q.size * u, q.size * u), col)

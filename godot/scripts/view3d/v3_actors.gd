@@ -53,6 +53,7 @@ var ring_scene: PackedScene
 var frame_n := 0
 var time := 0.0
 var anim_us := 0   # the last frame's animation updates (the profile the screenshot test prints)
+var gun_clips: AnimationLibrary   # the rifleman's clips on the shieldbearer's rig (_backup_gun)
 var merges := {}   # model key -> [pieces' signature, ArrayMesh, Skin]: one merged body per look, shared by its copies
 ## slots shown and hidden in play (lib.show_slot below) and the props switched in hand (_arm, _prop): never merged
 const LIVE_SLOTS := ["Weapon", "Equipment_ArmL", "Equipment_Back", "Equipment_Jacket", "Equipment_Damage", "Equipment_Pilot"]   # the last three: THE UNDERSTRIP bosses' stage pieces
@@ -502,7 +503,53 @@ func _id_model(cid: String) -> Array:
 		var mdl := lib.instantiate_id(cid)
 		if mdl != null:
 			mdl.set_meta("char_id", cid)
+			if cid == "enemy:shield":
+				_backup_gun(mdl)
 		return mdl]
+
+
+## what the shieldbearer falls back on once his shield breaks: a short gun on the weapon socket, hidden until then, and
+## the rifleman's two-handed clips under "gun/" (the same rig), as his own hold up a shield that is no longer there
+func _backup_gun(model: Node3D) -> void:
+	var ap := lib.animation_player(model)
+	var socket := ArtLibrary.named(model, "WeaponSocket") as Node3D
+	var rifleman := lib.instantiate_id("enemy:rifle")
+	if rifleman == null:
+		return
+	var from := lib.animation_player(rifleman)
+	var gun := lib.instantiate_id("weapon:smg")
+	if ap != null and socket != null and from != null and gun != null:
+		if gun_clips == null:
+			gun_clips = _clips_for(from, ap)
+		ap.add_animation_library("gun", gun_clips)
+		gun.name = "BackupGun"
+		gun.visible = false
+		socket.add_child(gun)
+	elif gun != null:
+		gun.free()
+	rifleman.free()
+
+
+## another raider's clips, for this model: the rigs share their bones, but each file names its own root on the way there
+func _clips_for(from: AnimationPlayer, to: AnimationPlayer) -> AnimationLibrary:
+	var root := ""
+	for nm in to.get_animation_list():
+		var a := to.get_animation(nm)
+		if a.get_track_count() > 0:
+			root = str(a.track_get_path(0)).get_slice("/", 0)
+			break
+	var loops := {}
+	for c in lib.characters.get("enemy:rifle", {}).get("clips", []):
+		loops[c.name] = c.get("loop", false)
+	var out := AnimationLibrary.new()
+	for nm in from.get_animation_list():
+		var a: Animation = from.get_animation(nm).duplicate(true)
+		for k in a.get_track_count():
+			var path := str(a.track_get_path(k))
+			a.track_set_path(k, NodePath(root + path.substr(path.find("/"))))
+		a.loop_mode = Animation.LOOP_LINEAR if loops.get(nm, false) else Animation.LOOP_NONE
+		out.add_animation(nm, a)
+	return out
 
 
 ## a soldier's extra props, hidden until used: the grenade and the Molotov in the right hand, the rocket launcher on
@@ -574,7 +621,7 @@ func _rec(key: String, model, kind: String) -> Dictionary:
 		var info: Dictionary = n.get_meta("info")
 		r = {"key": key, "mkey": model[0], "node": n, "info": info, "ap": info.ap, "cid": info.cid, "kind": kind, "clip": "", "once": "",
 			"once_end": 0.0, "lx": INF, "ly": 0.0, "spd": 0.0, "vx": 0.0, "vy": 0.0, "ang": 0.0, "acc": 0.0, "fired": -9.0, "seen": 0,
-			"prev": {}, "st": 0, "bfam": "", "flash_t": 0.0, "alpha": 1.0, "fresh": true}
+			"prev": {}, "st": 0, "bfam": "", "flash_t": 0.0, "alpha": 1.0, "fresh": true, "set": ""}
 		recs[key] = r
 	r.seen = frame_n
 	return r
@@ -731,6 +778,7 @@ func _play(r: Dictionary, clip: String, speed: float = 1.0, blend: float = 0.12)
 	var ap: AnimationPlayer = r.ap
 	if ap == null:
 		return
+	clip = r.set + clip
 	if not ap.has_animation(clip):
 		clip = "Idle_Loop"
 		if not ap.has_animation(clip):
@@ -749,6 +797,7 @@ func _once(r: Dictionary, clip: String, speed: float = 1.0) -> void:
 	r.once = clip
 	r.once_end = time + C[clip] / maxf(speed, 0.05)
 	r.once_speed = speed
+	clip = r.set + clip
 	if r.ap != null and r.ap.has_animation(clip):
 		r.ap.speed_scale = speed
 		r.ap.play(clip, 0.06)
@@ -970,21 +1019,29 @@ func _enemy(r: Dictionary, e: Dictionary, dt: float) -> void:
 	if r.sink >= 1.0:
 		r.node.visible = false
 		return
+	# the shieldbearer's shield and pistol go when it breaks, and he takes up his gun. Set on a new record too: the
+	# model may be one that lost its shield in an earlier raid
+	if e.type == "shield" and e.get("shieldBroken", false) != r.prev.get("broken"):
+		var broken: bool = e.get("shieldBroken", false)
+		lib.show_slot(r.info.model, "Equipment_ArmL", not broken)
+		var gun := ArtLibrary.named(r.info.model, "BackupGun") as Node3D
+		lib.show_slot(r.info.model, "Weapon", not broken or gun == null)
+		if gun != null:
+			gun.visible = broken
+			r.set = "gun/" if broken else ""
+			r.once = ""
 	var C := _clips(r.cid)
 	if boss:
 		_boss_clip(r, e, C)
 	else:
 		_raider_clip(r, e, C)
-	# the shieldbearer's shield goes when it breaks; the breacher's satchel once it's planted
-	if e.type == "shield" and e.get("shieldBroken", false) != r.prev.get("broken", false):
-		lib.show_slot(r.info.model, "Equipment_ArmL", not e.shieldBroken)
-		lib.show_slot(r.info.model, "Weapon", not e.shieldBroken)
-	if e.type == "breach" and e.get("planted", false) != r.prev.get("planted", false):
+	# the breacher's satchel goes once it's planted (set on a new record too: a reused model may come without it)
+	if e.type == "breach" and e.get("planted", false) != r.prev.get("planted"):
 		lib.show_slot(r.info.model, "Equipment_Back", not e.planted)
 	# THE UNDERSTRIP: the Pit Boss tears his jacket off for stage 2 (its own modular slot in the library's model)
 	if boss and str(e.boss) == "pitboss" and sim.understrip():
 		var jacket: bool = int(sim.game.us.get("bossStage", 0)) == 0
-		if r.get("jacket", true) != jacket:
+		if r.get("jacket") != jacket:
 			lib.show_slot(r.info.model, "Equipment_Jacket", jacket)
 			r.jacket = jacket
 	# the Custodian's casing cracks for stage 2; the Gatekeeper's cab is empty once the pilot is out

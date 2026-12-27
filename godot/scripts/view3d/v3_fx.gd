@@ -12,6 +12,8 @@ extends Node3D
 ## - rockets, lobbed grenades, bottles, slabs, missiles and shells in flight (with the landing ring for missiles),
 ##   the Blue Butcher's arcs, breaching charges, dropped sacks, the Foreman's mound, the dazed Bulldozer's stars,
 ##   the medic's reach, burning and slowed raiders, ripples round anyone wading.
+## In the first and third person views (`near`) the quads and ribbons turn to face that camera, the soldier's own rounds
+## leave from the gun's muzzle, and the painted kill effects stand in the world on cards (_cards).
 ## Budgets: Quality3D.max_tracers bullet models (ribbons for the rest), Quality3D.max_kill_fx live kill effects,
 ## Quality3D.effects thins the particles.
 
@@ -47,6 +49,15 @@ var prop_seen := {}
 var meshes := {}   # shared little meshes
 var mat_prop: ShaderMaterial
 var frame_n := 0
+var near := false   # the first or third person view
+var eye := Vector3.ZERO   # and where its camera is
+var faced := Basis(V3.CAM_R, V3.CAM_U, V3.CAM_B)   # the camera the quads face now
+var from := {}   # bullet id -> how far the muzzle is from the round's own line (the soldier's own, near)
+var cards: Array = []   # painted kill effects standing in the world: {vp, pen, mi, kid, list}
+const CARD_PX := 512
+const CARD_U := 112.0   # a card's side in base pixels: 56 either way, from 20 under the ground
+const CARD_LOW := 20.0
+const CARDS := 6
 
 
 func _init(view) -> void:
@@ -68,6 +79,7 @@ func _init(view) -> void:
 	arr[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 1), Vector2(1, 0), Vector2(0, 0)])
 	quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var soft := _radial()
+	quad.custom_aabb = AABB(Vector3.ONE * -0.75, Vector3.ONE * 1.5)   # it turns (_face)
 	mm_sq = _mm(_mat(false, null))
 	mm_smoke = _mm(_mat(false, soft))
 	mm_add = _mm(_mat(true, soft))
@@ -100,6 +112,7 @@ func _mat(add: bool, tex: Texture2D) -> StandardMaterial3D:
 	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mt.disable_receive_shadows = true
 	if add:
+		mt.disable_fog = true   # light shines through the first and third person views' haze
 		mt.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	if tex != null:
 		mt.albedo_texture = tex
@@ -156,8 +169,14 @@ func frame(dt: float) -> void:
 	mix_v = [PackedVector3Array(), PackedColorArray()]
 	dec_v = [PackedVector3Array(), PackedColorArray()]
 	prop_seen.clear()
+	near = V.inspector.mode != 0
+	eye = V.cam.global_position
+	_face()
 	_particles()
 	_bullets()
+	if near:
+		_near_lights()
+	_cards()
 	_kills(dt)
 	_ground()
 	_flames()
@@ -173,6 +192,17 @@ func frame(dt: float) -> void:
 		if not prop_seen.has(k):
 			props[k].queue_free()
 			props.erase(k)
+
+
+## turn the particles' shared quad to the camera: fixed for the usual view, following the first and third person ones
+func _face() -> void:
+	var b: Basis = V.cam.global_basis if near else Basis(V3.CAM_R, V3.CAM_U, V3.CAM_B)
+	if b == faced:
+		return
+	faced = b
+	var R := b.x * 0.5
+	var U := b.y * 0.5
+	quad.surface_update_vertex_region(0, 0, PackedVector3Array([-R - U, R - U, R + U, -R - U, R + U, -R + U]).to_byte_array())
 
 
 func _commit_mm(mm: MultiMesh, buf: PackedFloat32Array) -> void:
@@ -291,6 +321,9 @@ func _bullets() -> void:
 		var head := Vector3(b.x, _bullet_y(b), b.y)
 		var dir := Vector3(d2.x, b.get("zSlope", 0.0) * V3.TER, d2.y).normalized()
 		var travelled: float = maxf(0.0, b.get("dist", 0.0)) + 0.33
+		var off := Vector3.ZERO
+		if near:
+			off = _from_muzzle(b, head, dir, travelled)
 		if b.team != 0:   # a raider's round: a plain orange line
 			_ribbon_line(head, dir, minf(0.018 * sp, travelled), 0.024 * (1.4 if b.get("heavy", false) else 1.0), ORANGE)
 			continue
@@ -300,12 +333,15 @@ func _bullets() -> void:
 			_ribbon_line(head, dir, minf(0.018 * sp, travelled), 0.02, Color(1, 0.92, 0.67, 0.95))
 			continue
 		var st: Dictionary = P.get("source_style", {})
-		var L: float = 0.018 * clampf(float(st.get("len", 1.0)), 0.6, 2.0) * sp
+		var L: float = 0.018 * clampf(float(st.get("len", 1.0)), 0.6, 2.0) * sp * ((3.0 if V.inspector.hide_self else 2.2) if near else 1.0)   # foreshortened there, so longer
 		var w: float = 0.04 * float(st.get("w", 1.0)) * (1.45 if b.get("heavy", false) else 1.0)
 		var tc := int(b.get("tc", 0))
 		var scale := 0.62
+		if near:
+			head += off * _ease_off(travelled)
+			scale *= clampf(head.distance_to(eye) * 0.3, 0.2, 1.0)
 		var emit := head - dir * 0.42 * scale
-		_tracer_ribbon(P, emit, dir, minf(L, travelled), w, tc)
+		_tracer_ribbon(P, emit, dir, minf(L, travelled), w, tc, off, travelled)
 		if P.has("decor"):
 			_decor(P.decor, head, emit, dir, minf(L, travelled), scale)
 		if models < cap:
@@ -324,10 +360,163 @@ func _bullets() -> void:
 		# the rear compound's halo
 		var gc := Color.html(str(P.palette.glow)) if P.palette.mode != "shot_cycle" and P.palette.mode != "spectrum" else _shade(P, 0.0, tc)
 		gc.a = float(P.glow.strength) * 0.9
+		if near:   # not over the whole screen as it leaves the gun
+			gc.a *= clampf((emit.distance_to(eye) - 0.4) / 1.2, 0.0, 1.0)
 		_q(buf_add, emit, float(P.glow.radius) * 2.6, gc)
 	for id in bullets.keys():
 		if not live.has(id):
 			_park_bullet(id)
+	if from.size() > 0:
+		var flying := {}
+		for b in sim.bullets:
+			flying[int(b.id)] = true
+		for id in from.keys():
+			if not flying.has(id):
+				from.erase(id)
+
+
+## a streak's half-width as the first and third person cameras should see it: as many pixels near as far, or one that
+## has just left the gun is wider than it's long
+func _slim(p: Vector3, w: float) -> float:
+	return minf(w * 1.3, p.distance_to(eye) * w * 0.22)
+
+
+## how much of the way back to the muzzle a round still is, `s` tiles into its flight
+static func _ease_off(s: float) -> float:
+	return clampf(1.0 - s / 6.0, 0.0, 1.0)   # evenly, so its path is straight
+
+
+## the soldier's own round leaves the gun in view, and joins its real line (from his middle, waist high) as it flies
+func _from_muzzle(b: Dictionary, head: Vector3, dir: Vector3, travelled: float) -> Vector3:
+	if b.team != 0 or str(b.get("own", "")) != str(sim.player.id):
+		return Vector3.ZERO
+	var id := int(b.id)
+	if not from.has(id):
+		from[id] = muzzle() - (head - dir * travelled)
+	return from[id]
+
+
+## where the gun in view ends: the first person arms' own, or the one the soldier's model holds
+func muzzle() -> Vector3:
+	var gun: Node3D = null
+	if V.inspector.hide_self and V.inspector.arms != null:
+		gun = V.inspector.arms.gun
+	else:
+		var r: Dictionary = V.actors.recs.get("p:" + str(sim.player.id), {})
+		if not r.is_empty():
+			gun = ArtLibrary.named(r.info.model, "WeaponSocket") as Node3D
+	if gun == null:
+		return V.at(sim.player.x, sim.player.y, V3.WALL_H * 0.62)
+	var tip := ArtLibrary.named(gun, "Muzzle") as Node3D
+	return tip.global_position if tip != null else gun.global_transform * Vector3(0.0, 0.096, 0.62)
+
+
+## the muzzle flashes and blast lights the usual view adds in 2D (main._paint_glow), and the motes tracers shed
+func _near_lights() -> void:
+	var p: Dictionary = sim.player
+	for f in m.flashes:
+		var a: float = f.life / f.max
+		var at := Vector3(f.x, sim.height_at(f.x, f.y) * V3.TER + V3.WALL_H * 0.5, f.y)
+		var size: float = f.r * V3.SQ2 * (1.0 if f.muzzle else 2.2 * (1.4 - a * 0.4))
+		if f.muzzle and Vector2(f.x - p.x, f.y - p.y).length() < 0.6:   # his own: at the muzzle, small enough to see past
+			at = muzzle()
+			size = 0.09 if V.inspector.hide_self else 0.4
+		_q(buf_add, at, size, Color(1.0, 0.8, 0.45, 0.8 * a))
+	for q in m.cparts:
+		if q.has("kid") or q.kind.begins_with("finish:"):
+			continue
+		var a: float = clampf(q.life / q.max, 0, 1)
+		var col: Color = CosArt.mix(q.c1, q.c2, 1.0 - a) if q.has("c1") else CosFx.col(q.col)
+		col.a *= minf(1.0, a * 1.5)
+		_q(buf_smoke if q.kind == "smoke" else buf_add, Vector3(q.x, sim.height_at(q.x, q.y) * V3.TER + q.z * V3.PXV, q.y), q.size * 0.9 * V3.PXV, col)
+
+
+## The painted side of the kill effects (main.kill_fx's particles, and the finishers with no model of their own) in the
+## first and third person views: what one kill set off is painted into its own small picture, on a card standing where
+## the raider fell and turned to the camera, so walls and people in front of it hide it.
+func _cards() -> void:
+	var sets := {}
+	if near:
+		for q in m.cparts:
+			if q.has("kid"):
+				if not sets.has(q.kid):
+					sets[q.kid] = []
+				sets[q.kid].append(q)
+	for cd in cards:
+		if cd.kid != 0 and not sets.has(cd.kid):
+			cd.kid = 0
+			cd.list = []
+			cd.mi.visible = false
+			cd.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var kids := sets.keys()
+	for k in range(maxi(0, kids.size() - mini(CARDS, Quality3D.max_kill_fx)), kids.size()):   # the newest, when there are too many
+		var kid: int = kids[k]
+		var cd := _card(kid)
+		if cd.is_empty():
+			continue
+		var fresh: bool = cd.list.is_empty()
+		cd.list = sets[kid]
+		var q0: Dictionary = cd.list[0]
+		var at := Vector3(q0.kx, sim.height_at(q0.kx, q0.ky) * V3.TER, q0.ky)
+		var back := Vector3(eye.x - at.x, 0.0, eye.z - at.z)
+		back = back.normalized() if back.length() > 0.01 else Vector3.BACK
+		cd.right = Vector3.UP.cross(back)
+		cd.at = at
+		var small := 0.85 if V.inspector.underground else 1.0   # under the tunnels' ceiling
+		cd.mi.transform = Transform3D(Basis(cd.right * small, Vector3.UP * small, back), at + back * 0.2 + Vector3.UP * (CARD_U * 0.5 - CARD_LOW) * V3.PXV * small)
+		cd.mi.visible = true
+		if fresh or (frame_n + k) % 2 == 0:   # painting is the dear part: every other frame each, taking turns
+			cd.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			cd.pen.queue_redraw()
+
+
+func _card(kid: int) -> Dictionary:
+	var spare := {}
+	for cd in cards:
+		if cd.kid == kid:
+			return cd
+		if cd.kid == 0:
+			spare = cd
+	if spare.is_empty():
+		if cards.size() >= CARDS:
+			return {}
+		var vp := SubViewport.new()
+		vp.size = Vector2i(CARD_PX, CARD_PX)
+		vp.transparent_bg = true
+		vp.disable_3d = true
+		var pen := Node2D.new()
+		vp.add_child(pen)
+		add_child(vp)
+		var mt := _mat(false, vp.get_texture())
+		mt.blend_mode = BaseMaterial3D.BLEND_MODE_PREMULT_ALPHA   # what a see-through viewport holds
+		mt.vertex_color_use_as_albedo = false
+		mt.disable_fog = true
+		var qm := QuadMesh.new()
+		qm.size = Vector2.ONE * CARD_U * V3.PXV
+		var mi := MeshInstance3D.new()
+		mi.mesh = qm
+		mi.material_override = mt
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		spare = {"vp": vp, "pen": pen, "mi": mi, "kid": 0, "list": [], "at": Vector3.ZERO, "right": Vector3.RIGHT}
+		pen.draw.connect(_paint_card.bind(spare))
+		cards.append(spare)
+	spare.kid = kid
+	return spare
+
+
+func _paint_card(cd: Dictionary) -> void:
+	var u := CARD_PX / CARD_U
+	var x := Ctx2D.new(cd.pen)
+	var ground := CARD_PX - CARD_LOW * u
+	for q in cd.list:
+		var side: float = (q.x - cd.at.x) * cd.right.x + (q.y - cd.at.z) * cd.right.z
+		m.paint_cpart(cd.pen, x, q, CARD_PX * 0.5 + side / V3.PXV * u, ground, u)
+
+
+## whether a kill effect has a model; the others' finishers are painted, as in the browser
+func has_kill_model(id: String) -> bool:
+	return not _pieces(id).is_empty()
 
 
 func _bullet_node(id: int, key: String) -> Node3D:
@@ -365,7 +554,7 @@ func _park_bullet(id) -> void:
 
 ## a tapering ribbon behind a round: two crossed strips (flat and upright) and a narrow core, coloured by the
 ## profile's palette from head to tail, fading as (1 - f)^1.7 (tracer-effects.js update())
-func _tracer_ribbon(P: Dictionary, base: Vector3, dir: Vector3, L: float, w: float, tc: int) -> void:
+func _tracer_ribbon(P: Dictionary, base: Vector3, dir: Vector3, L: float, w: float, tc: int, off := Vector3.ZERO, travelled := 0.0) -> void:
 	if L < 0.01:
 		return
 	var tr: Dictionary = P.trail
@@ -388,12 +577,14 @@ func _tracer_ribbon(P: Dictionary, base: Vector3, dir: Vector3, L: float, w: flo
 	var hum := 0.75 + 0.25 * sin(t * 40.0) if dk == "neon" else 1.0   # the neon tube buzzes
 	for i in n + 1:
 		var f := float(i) / n
-		var off := 0.0
+		var wave := 0.0
 		if kind == "arc":
-			off = sin(i * 2.4 * 2.0 + t * 32.0) * 0.03
+			wave = sin(i * 2.4 * 2.0 + t * 32.0) * 0.03
 		elif kind == "chain":
-			off = sin(i * 1.9 * 2.0 - t * 15.0) * 0.03
-		var p := base - dir * L * f + vert * off * f
+			wave = sin(i * 1.9 * 2.0 - t * 15.0) * 0.03
+		var p := base - dir * L * f + vert * wave * f
+		if near and off != Vector3.ZERO:   # back along the way from the muzzle
+			p += off * (_ease_off(travelled - L * f) - _ease_off(travelled))
 		if dk == "wobble":   # the core strand wobbles; it is drawn from these points too, so keep a straight copy for the strips
 			cores.append(p + vert * sin(i * 0.9 * 24.0 / n - t * 18.0) * float(P.decor.amp) * 1.4 * (0.25 + f))
 		else:
@@ -402,12 +593,16 @@ func _tracer_ribbon(P: Dictionary, base: Vector3, dir: Vector3, L: float, w: flo
 		if mode == "shot_cycle" and maxf(col.r, maxf(col.g, col.b)) < 0.03:
 			col = Color.html("#a6aaa5")
 		var broken := 0.08 if kind == "glitch" and i % 5 == 3 else 1.0
-		col.a = pow(1.0 - f, 1.7) * op * broken * hum
-		pts.append([p, col, w * pow(1.0 - f, 0.25 if dk == "neon" else 0.7)])
+		col.a = pow(1.0 - f, 1.1 if near else 1.7) * op * broken * hum
+		pts.append([p, col, (_slim(p, w) if near else w) * pow(1.0 - f, 0.25 if dk == "neon" else 0.7)])
+	var axes := [side, vert]
 	for i in n:
 		var a: Array = pts[i]
 		var b: Array = pts[i + 1]
-		for ax in [side, vert]:
+		if near:   # one strip, square to the line of sight
+			side = _across(a[0], b[0] - a[0], side)
+			axes = [side]
+		for ax in axes:
 			_quad4(outer, a[0] - ax * a[2], a[0] + ax * a[2], b[0] + ax * b[2], b[0] - ax * b[2], a[1], a[1], b[1], b[1])
 		var ga := Color(a[1], a[1].a * 0.22)   # the soft glow round the streak (the 2D's 1.9x outline)
 		var gb := Color(b[1], b[1].a * 0.22)
@@ -492,6 +687,12 @@ func _disc3(v: Array, c: Vector3, a1: Vector3, a2: Vector3, r: float, col: Color
 		_tri(v, c, p1, p0, col, col, col)
 
 
+## across a streak as this camera sees it
+func _across(p: Vector3, along: Vector3, last: Vector3) -> Vector3:
+	var ax := along.cross(eye - p)
+	return ax.normalized() if ax.length() > 0.00001 else last
+
+
 func _ribbon_line(head: Vector3, dir: Vector3, L: float, w: float, col: Color) -> void:
 	if L < 0.01:
 		return
@@ -499,7 +700,9 @@ func _ribbon_line(head: Vector3, dir: Vector3, L: float, w: float, col: Color) -
 	var vert := side.cross(dir).normalized()
 	var tail := head - dir * L
 	var ct := Color(col, 0.0)
-	for ax in [side, vert]:
+	if near:
+		w = _slim(head, w * 1.6)
+	for ax in ([_across(head, dir, side)] if near else [side, vert]):
 		_quad4(rib_v, head - ax * w, head + ax * w, tail + ax * w * 0.5, tail - ax * w * 0.5, col, col, ct, ct)
 
 
@@ -714,6 +917,8 @@ func _kills(dt: float) -> void:
 		var key: String = kf.key
 		node.scale = Vector3.ONE * maxf(0.015, birth)
 		node.rotation = Vector3(0, (sin(age * 1.5) * 0.28) if key == "hellportal" else sin(age * 1.2) * 0.1, 0)
+		if near:   # made to be seen from the front
+			node.rotation.y += atan2(eye.x - node.position.x, eye.z - node.position.z)
 		var ps: Array = kpieces[key]
 		var ch := node.get_children()
 		for q in ch.size():

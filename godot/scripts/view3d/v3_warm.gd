@@ -109,6 +109,10 @@ func run() -> void:
 			if n != null:
 				bodies.append([n, n.transform, true, true])
 				give_back.append(A._park.bind(n, cid))
+				var gun := ArtLibrary.named(n, "BackupGun") as Node3D   # the shieldbearer's, for when his shield breaks
+				if gun != null:
+					gun.visible = true
+					give_back.append(gun.set_visible.bind(false))
 	for k in A.recs:   # those already standing there: everyone's soldier, with what they'll hold, and Delgado
 		var r: Dictionary = A.recs[k]
 		if not _new("rec|" + str(r.mkey)):
