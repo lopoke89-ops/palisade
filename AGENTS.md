@@ -1,5 +1,7 @@
 # Read this first
 
+**Every agent must read [PROJECT_BIBLE.md](PROJECT_BIBLE.md) before planning, reviewing, editing or testing PALISADE.** This applies to new sessions and delegated tasks. Include the bible path and this requirement in every handoff. Check its baseline against your branch before relying on historical details.
+
 **Work on the Godot build, not the browser game.** This is the owner's instruction for every agent on this project.
 
 - The Godot game is in `godot/`. Put new features, fixes, graphics and sound there.

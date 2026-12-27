@@ -1,0 +1,942 @@
+# PALISADE | Project bible
+
+**For Big U and anyone working on PALISADE** · Edition 1 · Compiled 27 December 2026 (UTC) · Updated 26 December, US Central evening · Local evidence through `fb7977f`
+
+[Start here](#start-here) · [Game](#game) · [Timeline](#timeline) · [Decisions and ideas](#decisions-and-ideas) · [Design guide](#design-guide) · [Code map](#code-map) · [Fix history](#fix-history) · [Verification](#verification) · [Handoff](#handoff) · [Source library](#source-library) · [Commit ledger](#commit-ledger)
+
+## Start here
+
+**Big U’s standing instruction, 26 December 2026.** Update this shared bible before every stop, including approval pauses, blockers and handoffs. Read it before planning, reviewing, editing or testing PALISADE. Include the path `C:/Users/lopok/Documents/Palisade/godot-understrip-integration/PROJECT_BIBLE.md` and both requirements in every handoff. Follow the [handoff format](#handoff) below even when changes live in a separate worktree. If nothing changed, add a brief status note to the current entry.
+
+**Astra status.** Big U approved the five 3D finishers. Riverbend is ready for review. Wait for Big U’s Riverbend approval before starting Ashfall Quarry. Both changes are local to separate worktrees. See [Astra progress](#astra-progress).
+
+**Default to Godot.** Read [AGENTS.md](AGENTS.md) and the owner's current request. The desktop baseline is `codex/graphics-overhaul` at `fb7977f` (26 December). This edition was first compiled at `c00c2d6`. Both `d54bea8` and `fb7977f` were pushed to GitHub on 26 December. The local tracking ref for `origin/main` was `dd03251`. They share a recent instruction, but their game trees differ widely. Main serves the browser game. Keep browser inputs, generated website, worker and root audio untouched unless asked for web work. Get the owner's approval before merging or pushing to main.
+
+1. Locate the checkout containing this book and [godot/project.godot](godot/project.godot). Run the checks below. Use a task branch from the designated desktop base for development. Preserve pending changes, including unfamiliar imports and UID files. Never assume a sibling folder or the newest EXE is current.
+2. State the player-visible outcome, affected modes, what must stay identical and the smallest test that could disprove the change. Read the live code and its tests before following a dated plan.
+3. Follow the current request and applicable instructions. Use explicit owner decisions for intent, implementation and tests for behavior, deployment evidence for live claims. If they disagree, record each separately. A work order can describe a finished feature or a discarded design.
+4. Keep changes reviewable. A design selection alone grants no permission to buy assets, change renderer, run live writes, publish or deploy. Keep saves, real accounts and private data out of fixtures and reports.
+
+```powershell
+git status --short --branch
+git worktree list
+git log -1 --format="%h %as %s"
+git log -5 --oneline -- godot
+git diff --stat
+git diff --cached --stat
+```
+
+**Local orientation.** On the original PC this book lives under `Palisade/godot-understrip-integration/`. The parent is a workspace with multiple Git stores. `palisade/` shares the desktop worktree's Git store but points at an earlier 2D plan. `repo/` and `sahur-open-games/` belong to the older store. `model-library-github/` has separate art history. `Godot Project/`, phone folders, previews, archives and export folders preserve other states. Check each one's provenance before using it. The parent PROJECT_MAP describes October's workspace. Its browser-first workflow is historical.
+
+**Scope of this record.** The earliest surviving Git entry already contains a working game. The timeline reconstructs recorded work, including branches outside the desktop ancestry. It cannot date the first idea, recover unrecorded chats or prove today's remote, service or store state. The ledger preserves original subjects, including outdated promises. Dates in prose group related work by milestone. The ledger uses each commit's local committer date. No version number alone identifies a build.
+
+## Game
+
+PALISADE started as a phone-friendly online defense game. Its recurring question is where to spend the next few seconds. Repair the door, rescue a teammate, collect materials or take the shot? The shared language across modes is readable danger, distinct jobs, visible consequences and an earned way out. This is an editorial summary of the game. The following are concrete contracts to check when changing it.
+
+| Experience | What the player does | What must survive a change |
+|---|---|---|
+| Stake defense | Gather wood, clay and metal, fortify with walls and doors, repair, upgrade at the Armory, defend through five, ten or endless raids. | Faced tile, ghost, cost, collision and shot rules agree. A breach matters. Boss warning precedes damage. Test the fifth raid and a restart. |
+| Squad | Soldier uses burst fire and rockets, Sniper trades cadence for precision and stealth, Grenadier manages a shotgun and reload, Quartermaster sprints and helps revives. Delgado gathers, builds, repairs, fights, revives and follows or defends. | Keep class identity across spawn, down, revive, rejoin and next life. Delgado is an ally. A field medic is a raider. |
+| Enemy language | Riflemen pressure, spotters mark, grenadiers flush players out, breachers threaten walls, shields block frontal fire, medics sustain groups, firebrands ignite ground and wood. | Preserve facing, warning, counterplay and recovery. A cosmetic or low effects preset must never hide a live threat. |
+| Blitzkrieg Rush | Survive pressure and decide when to extract. | Track each player's evacuation and reward eligibility individually, including teammates left behind. |
+| Operation Whiteout | Move between chapters, evacuate and face the Whiteout Gauntlet. | Test the map exit, carryover, left-behind state, combined boss display and final evac as separate transitions. |
+| City Black Out | Fight over points of interest in a 64×64 city, spend salvage at held positions, prepare for the final push. | Preserve power, visibility, map arrows, readiness and pathfinding. Stress crowds and moving targets. |
+| Base Battle / Free-for-all | Compete by team or individually. | Preserve team identity, mode-specific balance, scoring, respawns and fair information. Never infer PvP tuning from co-op. |
+| THE UNDERSTRIP | Descend through seeded tunnels, recover lost salvage, trade, manage Lucky Juice, shared lives, weapons, perks and relics. | Check the whole ten-level run, arena gates, deaths, lift travel, late joins and completion. No regular stake loop, building or passive healing. |
+| Locker and progression | Use skills, equip looks, open cases and collect rewards. | Separate run loot, permanent unlocks, account balances and local device settings. Preview, lobby, match and remote players must agree on equipment. |
+| The Palisade Falls Casino | Walk to stations for blackjack, Texas Hold'em, roulette, baccarat, craps, slots and Plinko. | Preserve private information, station ownership, stakes, result review, settlement and leaving/rejoining. A replayed animation must never settle twice. |
+
+For controls, modes and port mappings, use the [Godot manual](godot/README.md). Bindings are configurable. The manual's opening Understrip paragraph describes early G2. Later source and tests cover substantially more.
+
+## Timeline
+
+### September 2026 · From phone co-op to a persistent game
+
+- **25 Sep** — Earliest commit `8cc7934` records phone co-op. The phone web readme explains why the game needed a hosted, installable site. A phone stutter fix follows immediately.
+- **26 Sep** — Modes, upgrades, Locker, crosshair, touch recovery and connection fixes. Self-hosted dependencies and lazy online startup improve offline play. Base Battle and Free-for-all arrive. v0.7–0.7.3 add bolt-action tuning, chat, backup, iPhone sizing and relay support. v0.8 introduces guest-first accounts, cloud Locker and server-checked rewards.
+- **27 Sep** — v0.8.2 onward brings Grenadier, Quartermaster, fifth-raid bosses, wall salvage, Afterglow, public rooms and case drops. Source, tests and backups move into dev. Shards, Delgado, wardrobe lighting, muzzle alignment, animated finishers and party lobbies follow. v0.9.0 expands beyond the Yard with Riverbend, Ashfall Quarry, XL, Ferryman, Foreman and Halloween content.
+- **28–29 Sep** — Skill trees, modifiers, controller support, flags and cosmetics. Case animation work removes costly readbacks and blur. v0.9.3.1–.4 cover hardening, presentation and milestone cosmetics. See the [September blueprint](dev/PROJECT_BLUEPRINT_2026-09-29.md) for the design at this point.
+- **30 Sep** — v0.9.3.5–.10 refine Class Issue, rejoin continuity, frame caps, touch assistance, settings, milestone credit, skill-point cases, HUD and hat fit. v0.9.4.0 Blitzkrieg Rush decisions define evacuation and rewards. v0.9.5.0 overhauls menus and .1 revisits Sahur headgear and public-room visibility.
+
+### October 2026 · Campaign, city, casino and the desktop fork
+
+- **1–2 Oct** — Special ammunition and compact Armory, Blitz discovery, Frostpeak, winter collection, Operation Whiteout, Delgado commands, Dead End, shield wear, soundtrack replacement and five-case opening. Skipped reels and shoulder markings corrected. v0.9.6.3 targets frame, CPU and network cost.
+- **3–4 Oct** — v0.9.6.4 reworks campaign exits and Gauntlet, adds Hybrid Theory. .5 brings Index, weaknesses, boss health and attacks. v0.9.7 adds City Black Out. Beta feedback changes salvage, readiness, zoom, messages, music startup, lighting and map placement. v0.9.8 opens the Tables, then adjusts timing, background animation and Frostpeak stairs. v0.9.9 moves health above heads.
+- **5–6 Oct** — Casino map, American roulette, seating, history and result review grow into seven games. **Version trap:** the expanded casino briefly used v0.11.0 before relabeling to v0.10.3 with a Plinko fix. October's later v0.11.0 is the roll.
+- **7–11 Oct** — Conversion planning begins. Casino relay work, private state fixes, heads-up play, SLIM's wallet, result sounds and wider desktop panels lead to v0.10.9 (`4c26769`).
+- **13–16 Oct** — Revised conversion target and owner platform decisions. The 14 Oct Soldier/Yard slice rapidly expands through enemies, Delgado, maps, classes, campaigns, menus and input. Port work extends to persistence, online and casino systems. The model library adds GLBs, trails, rigs and modular loadouts.
+- **17–19 Oct** — Weapon attachment profiles, 3D lobby, actors, world, effects, quality controls, desktop menus and pack checks. v0.11.0 introduces the back roll. v0.11.1 rolls with movement and falls back to straight back when stationary. Check protocol compatibility independently of the version footer.
+
+- **24 Oct** — Stage 9 records playtest results and the [in-game HUD plan](dev/plans/godot-ingame-hud.md), connecting the Windows pack checks to November's HUD implementation.
+
+### November 2026 · Native 3D and THE UNDERSTRIP
+
+- **2–3 Nov** — Desktop HUD stages through H4 and Windows pack verification. Black Out path fields, actor merging, texture arrays, fades, lighting and HUD work reduce repeated effort. The dungeon-crawler brief begins on 3 Nov.
+- **4 Nov** — M0 decisions, room kits, mood boards and boss sheets lead into seeded generation, combat, loot, deeper regions, cases, accessibility and browser v0.12.0–.3. Desktop work splits between the 2D plan and 3D integration. G1 checks generator parity, G2 establishes region one, then `534639d` adds full-run, online and reward work. The Visitor art changes. v0.12.4 increases boss health.
+- **5–11 Nov** — A local 5 Nov resume report documents the v0.12.5 investigation. The 11 Nov history records browser `c516d26` and Godot `a5e0bc6`. New boss values, Visitor support, weapons, snapshot and menu cleanup fixes. Distinguish report date from commit date.
+- **12–13 Nov** — Living World audit, city neon, tunnel caching, co-op and casino set dressing. Environment work expands while maintaining gameplay footprints.
+- **17 and 30 Nov** — Browser Xbox controller detection and invalid-session recovery. Verify ancestry before assuming fixes landed in another client.
+
+### December 2026 · Desktop direction
+
+- **3–4 Dec** — Browser Xbox memory and input refinements, followed by release housekeeping.
+- **16 Dec** — Version 4 Yard art direction recorded. `96ef5b5` addresses Custodian hall rebuilds and Locker layout. The audit's earlier symptoms are useful reproduction cases.
+- **24 Dec** — `828cf5c` brings Yard and tunnel graphics and alternate cameras. `c91968d` releases shared art on shutdown. `b2d4a9b` archives Astra production sources and plans. Inspect current assets before restarting any earlier production ticket.
+- **25 Dec** — Godot-first instruction. Recorded positional audio and camera-relative footsteps. `a1aa43c` warms raid resources and `740b631` merges the fix. `c00c2d6` marks the Yard stutter resolved. Separate history includes v0.12.6–.8 audio, hit feedback and raider movement. Those subjects alone do not establish desktop inclusion or public deployment.
+
+- **26 Dec** — Big U playtested the alternate cameras and approved how they play. `d54bea8` fixes what that session reported: kill effects and tracers now show in the F6 views, and a shieldbearer takes up a gun when the shield breaks. `fb7977f` adds boss warnings and the spotter's laser to those views, removes most of the first F6 stall and fixes the crash from Area 67's hum. Details are in [Handoff](#handoff).
+
+### Working copy observed during compilation
+
+Superseded. The uncommitted changes first noted here in `main.gd`, `view3d/v3_actors.gd`, `view3d/v3_fx.gd` and `view3d/v3_warm.gd` were committed as `d54bea8` on 26 December.
+
+## Decisions and ideas
+
+This register distinguishes an owner's choice from an agent's proposal. Follow the linked records for individual answers and exceptions. Later tuning can supersede the original numbers.
+
+| Record | Direction worth preserving | Status and reference |
+|---|---|---|
+| Platform | Windows first, Steam and/or Epic as targets, keep the browser line, browser ↔ standalone combat cross-play, casino relay scoped to the casino. Preserve identities and history. | Owner answers, 13 Oct, [conversion blueprint](dev/plans/godot-conversion-blueprint.md). Store choice, account linking, minimum spec and distribution clearance need current confirmation before release. |
+| Evacuation | Let individual escapes matter. Distinguish reaching an exit, surviving and being left behind. Keep chapter resources available and make the finale a Gauntlet. | [Blitz decisions](dev/plans/blitzkrieg-rush-work-order.md) and [campaign decisions](dev/plans/campaign-evac-and-finale-work-order.md). Check each mode's actual payout separately. |
+| Beta feedback | Give players time to prepare. In the Black Out final preparation, all ready or the full 90 seconds, no forced early start. Lobby guests ready separately, changing setup clears readiness. Desktop zoom includes PvP. | [Beta work order](dev/plans/beta-feedback-work-order.md). Preserve the distinction between lobby, raid skip and final push. |
+| Combat clarity | Boss weaknesses belong in the Index. Keep issued warnings readable during attack, distinguish boss bars from queued notices and give city navigation its own space. | [Index](dev/plans/index-and-boss-weakness-work-order.md) and [Black Out polish](dev/plans/blackout-polish-work-order.md). |
+| Casino | A walkable destination with dealers and an American wheel. Preserve result inspection and rules by game. | [Map decisions](dev/plans/casino-map-and-roulette-work-order.md) and [rules and math](dev/plans/casino-games-v0103-rules-and-math.md). Verify current tables logic before changing odds or settlement. |
+| Dungeon run | Open from the start. Two ordinary levels before each regional boss, then the finale. Neon Shrines, Lucky Juice, faster mode-specific roll, second weapon slot, mods, LUCKY BREAK and a 30-item case. | [Understrip D1–D17](dev/plans/understrip-work-order.md) and [M0 packet](dev/plans/understrip/README.md). Depth rewards and boss health changed later. |
+| Art | Version 4 sets the target. The playable board determines scale, positions and information. Original editable assets, one reviewable step at a time. | [Owner selections](dev/plans/astra-yard/START-HERE.md). Earlier concepts explain ingredients. A renderer switch remains a separate decision. |
+| Active client | Godot is the default for features, fixes, visuals and audio. | [December instruction](AGENTS.md). Check for newer instructions on the assigned branch. |
+
+### Open questions for future work
+
+- **Reconnect grace.** The older repo store preserves an explicitly unshipped v0.10.10 idea in `400b593d3a` with a 120-second RECONNECTING countdown. Compare current disconnect and rejoin behavior before treating that timing as a requirement.
+
+- **Alternate cameras.** F6 cycles tactical, shoulder and eyes in eligible solo 3D Yard and Understrip play. F7 or Escape leaves the alternate view. Pitch changes the view while aim remains horizontal. The agent note lists vertical aim/headshots, building and multiplayer as missing. Since 26 December these views also show kill effects, tracers, boss warnings, the spotter laser and a SPOTTED tag. The vertical aim, building and multiplayer items are gaps, with no implied implementation order. Before expanding, settle cover, hit rules, build targeting, camera clipping, input capture, remote authority and compatibility. Keep existing tactical play usable.
+- **Round boss warnings are drawn too small.** Found 26 December, undecided. In the usual view, `main._disc` and `main._ring` paint a circle of radius r that covers about r / √2 on the ground, roughly 71% of the radius the attack damages. Standing outside the ring can still hurt. Lanes and cones are drawn true. The F6 views draw every shape at its true size. The browser line appears to share the problem and was not checked. Owner: Big U decides whether the usual view's circles grow to match.
+- **Art production.** Compare the [atlas](dev/plans/astra-yard/world-atlas.md), [asset register](dev/plans/astra-yard/asset-register.json) and current runtime. Record each asset as proposed, authored, imported, visible in play or accepted. The old B01 assignment and renderer study are historical scopes. Check what already exists before proposing a next ticket.
+- **Ship readiness.** Recheck Windows export, real device coverage, cross-play in both host directions, distribution rights, store policies and account continuity against the intended release. Local migration files, old pending notes and a successful historical test cannot certify a live service.
+- **Ideas without attribution.** Treat ideas found only in an agent's audit as suggestions. Capture the owner's exact decision, date and scope when known. Do not turn an unresolved question into a requirement or silently revive a superseded answer.
+
+## Design guide
+
+[Approved Yard reference](dev/plans/astra-yard/version-4.png) · [Earlier camera comparison](dev/plans/astra-yard/current.png) · [Production guide](dev/plans/astra-yard/blender-production.md) · [Acceptance criteria](dev/plans/astra-yard/acceptance.md)
+
+**Read the frame in this order — actor, threat, objective, resource, decoration.** At normal play size, point to the local character, the incoming hit, the safe opening and the faced tile. If any requires zooming into the screenshot, reduce competing contrast first.
+
+### World, characters and motion
+
+- **Yard.** Honey light on top planes, terracotta clay, evergreen depth and cool steel. Use short to medium soft shadows. Keep warm surfaces distinct from cool air between trees. Give pines irregular sprays, gaps, bark and a dark understory. Put thin atmosphere near the perimeter. Keep the fight clear.
+- **Ground and construction.** Wet compressed wheel tracks, granular edges and broken glints at human scale. Keep the snapped grid continuous and quiet. Give wood, clay and metal distinct silhouettes, bevels and material response, legible before labels. Compare intact, damaged, repaired, depleted and ghost states. Preserve door swing/readability and legal placement feedback.
+- **People.** Compact proportions, expressive larger heads, articulated limbs and planted boots. Maintain class silhouette, team shapes, hand-to-weapon fit and muzzle origin through idle, travel, fire, roll, stealth, down and fade. West blue `#6fa8dc`, East red `#e0664a`. Pair hue with shape and labels.
+- **Cosmetics.** Check all four Locker angles, lobby pose and gameplay against headgear, skin, weapon, aura, tracer and finisher combinations. Understrip skin boards use still rare/epic, one moving legendary feature and gold aura treatment. Keep built-in headwear exclusions explicit. Effects cannot disguise an enemy windup.
+- **Composition.** Use purposeful clusters on solid footprints or beyond play. Leave quiet space between them. Keep bright accents near actual objectives. Let one ambient movement establish a place before adding more. Use separate decorative seeds. Never spend simulation randomness to scatter props.
+
+| Location | Visual vocabulary | Reject the change if… |
+|---|---|---|
+| Riverbend | Wet bark, sediment bands, repaired bridge planks and cool reflections | Water disguises a safe edge, ford, raft route or flood transition. |
+| Ashfall Quarry | Cut basalt, iron stains, amber work light and sharp pit lips | A decal looks like a hole or dust hides a drilling warning. |
+| Frostpeak / Whiteout | Blue slate, exposed stair noses, peach ridges, warm beacon | Snow erases a stair, elevation cue, blue attack or evac ring. |
+| City Black Out | Local lamp pools, powered signs, dark blocks and distinct objectives | Dressing reveals hidden information, fakes power or obscures an arrow. |
+| Flood Tunnels | Wet concrete, Strip remnants, directional light and refuge at shrines | Foreground walls hide the player, or lowering one alters collision. |
+| Shelter 7 | Original civil-defence signage, olive and orange, bunks, cream route markings | Dressing resembles a doorway, conceals a gas cycle or masks live water. |
+| Area 67 | Containment equipment, specimen tanks and distinct hazard surfaces | Acid, gravity, alarm, drone and psychic cues become interchangeable. |
+| Casino | Neon around the floor, restrained felt beneath play, visible seats and dealers | Decorative motion wins over hand, stake, result, timer or exit. |
+
+### Interface, sound and asset pipeline
+
+Use [UiKit](godot/scripts/ui_kit.gd) for menus and [Hud](godot/scripts/hud.gd) for the match. Big Shoulders Stencil Display carries headings and short emphatic labels. IBM Plex Mono carries values, instructions and supporting text. Use existing button, tab, toggle and slider builders. Scale text at its intended size from the 1600×900 desktop reference. Retain focus, disabled, selected and back states. Test long names, a full lobby and remapped prompts.
+
+| Surface | Text | Secondary | Warning | Border | Background |
+|---|---|---|---|---|---|
+| Lobby shell | `#edf1e9` | `#9eb1b7` | `#efd347` | `#354e59` | RGB 6,15,23 at 84% |
+| Match and warm overlays | `#dcd2ba` | `#9a8f7a` | `#e2b436` | `#3a3228` | RGB 27,24,20 at 80% |
+
+Keep phase and kit controls reachable on the right, world labels tied to their subjects, queued banners clear of boss bars and the map, and touch targets separate from aim. Short verbs such as READY UP and SIT should describe the next action. Test text against the brightest moving background.
+
+**Audio.** Use [recorded SFX notes](dev/audio/sfx/README.md) and `pal_audio.gd`. A source to camera-left should sound left after turning or switching perspective. Check near/far attenuation, overlapping volleys, footsteps, limiting, mute and pause/resume. Keep music, UI feedback and spatial events independently testable. Record source, license and redistribution status before introducing an asset.
+
+**Production path.** Follow [Astra sources](dev/art/astra/README.md). Preserve editable Blender source, generator inputs and export settings. Yard ground generation depends on staged timber. Check units, origin, bounds, normals, textures, rig sockets and reimport. Copy only intended outputs to `godot/art/astra/`. Verify the actual runtime adapter draws them. Compare neutral and game lighting, far zoom, crowded play and fallback. GL Compatibility is the checked-in renderer. A concept image cannot define collision or replace a playable scene.
+
+## Code map
+
+Paths are under `godot/scripts/` unless specified. Follow the relevant call from input through simulation to presentation and persistence. Verify the function on the current branch before editing.
+
+| Question | Start with | Boundary to keep |
+|---|---|---|
+| Who owns the frame? | `main.gd`, `pal_input.gd`, `pal_settings.gd`, `menus.gd`, `menu_pages.gd` | Gate chat, shop, pause and menu input. Restore cursor and camera on exit. |
+| What actually happened? | `sim.gd`, `pal.gd`, `pal_maps.gd` | Rules, flow fields, shot tests, class, build, AI and phase state. Rendering consumes state. |
+| Which dungeon was built? | `pal_understrip_gen.gd`, `pal_understrip.gd`, `godot/data/understrip/` | Preserve unsigned arithmetic, generator draw order, rotated pieces, markers and reachability. |
+| Who runs the encounter? | `sim_understrip.gd`, `us_pitboss.gd`, `us_deep.gd`, `us_loot.gd`, `us_weapons.gd`, `us_trade_ui.gd` | Separate host state, seeded loot, shop actions, warning display and persistent rewards. |
+| What travels over the wire? | `pal_net.gd`, `peer_net.gd`, `us_net.gd`, `pal_social.gd` | Distinguish host, guest, snapshot, delta, rejoin and invites. Check old peers and protocol before changing fields. |
+| Where is progress? | `pal_profile.gd`, `pal_saves.gd`, `pal_account.gd`, `pal_locker.gd` | Protect local saves and pending claims through offline, expired session and reconnect. Keep display settings device-local. |
+| Who owns casino state? | `pal_tables.gd`, `casino_relay.gd`, `casino_ui.gd`, `casino_view.gd` | Trace a request through acknowledgment, settlement, review and seat release. Preserve authoritative balances. |
+| Where is it drawn? | `iso_view.gd`, `view3d/view3d.gd`, `v3_*` and `astra_*` under `view3d/`, `godot/shaders/` | Projection, height, culling, front wall cutaways, shadows and quality. Compare 2D fallback. |
+| Why did a look change? | `art_library.gd`, `view3d/v3_actors.gd`, `lobby3d.gd`, `wardrobe.gd`, `locker_ui.gd`, `case_open.gd` | Check catalog ID, attachments, preview, merged mesh and transparent copies. |
+| Where is the original rule? | [Godot mapping](godot/README.md), [browser guide](dev/README.md), [status history](dev/STATUS.md) | Read browser sources for comparison. For explicitly requested web changes, edit dev inputs and rebuild tracked outputs per the web guide. |
+
+## Fix history
+
+**When a symptom returns, first reproduce it on the assigned build.** Record branch, revision, mode, seed, map size, phase, player count, role, save type, camera, graphics preset, device, actual drawable resolution and the exact first bad frame or event. Compare a good build under the same conditions. Prefer a regression test that fails before the patch. Keep the original evidence.
+
+| Symptom and precedent | What changed | How to investigate a recurrence |
+|---|---|---|
+| Yard hangs for one frame on a new enemy, boss or fade, `a1aa43c` | [V3Warm](godot/scripts/view3d/v3_warm.gd) prepares models, merged pieces, texture arrays, lit and unlit shader variants and faded copies during loading without consuming sim RNG. | **Resolved 25 Dec.** Compare cold first appearance with repeat. Check new equipment and effect variants, lighting settings and second match. Run warm3d_test, then time a rendered run. Separate load time from combat time. |
+| First F6 press, or the first shot, boss or kill in those views, stalls, `fb7977f` | The haze, torch and perspective compile every shader again. V3Warm now draws the F6 views too (`_views`), forces lights into place before each hidden draw and runs on solo Understrip levels. | From a cleared shader cache the first press went from about 56 to 3 ms in the Yard and about 60 to 23–31 ms in the Understrip. Loading is up to about half a second longer in the Yard and about a second in the Understrip. Clear the cache before comparing. warm3d_test checks the views are warmed and the usual camera returns. |
+| No kill effects, tracers or boss warnings in first or third person, `d54bea8`, `fb7977f` | Those views hide the 2D canvas the effects are painted on. Kill effects now stand on 3D cards and tracers leave the muzzle. `main._paint_fx` stays the only description of the warnings, and `pen3` sends its shapes to `V3Fx.warn_*`. | Add a new warning through the shared shapes in `main.gd` (`_ring`, `_disc`, `_lane`, `_fan`, `_beam`), never with a bare `cv.draw_*`, or it will be missing in F6. Check day, night and both views. warm3d_test covers a charge lane and the laser. |
+| Broken-shield raider holds nothing, or a new one arrives without a shield, `d54bea8` | The break hid the sidearm but kept the shield pose. Pooled bodies also kept the last raider's hidden parts. | Break a shield, kill that raider and bring on another. Check a pose and a held item in each state. |
+| Game crashes on closing, or leaving Area 67, `fb7977f` | Area 67's hum is an AudioStreamGenerator. It was freed while the sound thread still read it. `PalAudio.hum_gen` now keeps it, and quitting stops the hum first. | Run all ten levels, free the main scene, wait five frames and quit, many times. Under a debugger: 7 crashes in 45 runs before, none in 66 after. An earlier guess, art held in static variables, did not change the rate. understrip_client_test checks the generator is kept. |
+| Custodian hall hitch following shutters, `96ef5b5` | Door-only terrain changes leave the hall intact. Tunnel walls already track the shutters. | Count terrain builds during open/close and a real terrain change. Test mixed changes, new level and return. If spikes remain, time AI, path rebuilds, loads and submission separately. |
+| Locker stalls near a full grid, `96ef5b5` | Square thumbnails depend on width. A toggling scrollbar changed width repeatedly. Reserving its gutter stabilized layout. | Test one item below/at/above overflow. Resize, filter, switch categories and open from a dressed lobby. Compare 1280×720, 1920×1061 and actual 1080p. Check layout passes and first draw separately. |
+| Preview saves an image then hangs or crashes at exit, `a5e0bc6`, `c91968d` | Detached cached Lobby3D stage and aura canvas needed explicit teardown. Shared Astra resources also received shutdown cleanup. | Run menu_stage_cleanup_test. Cycle lobby → Locker → match → menu → quit. Verify native process exit and renderer warnings. A completed screenshot is insufficient. |
+| Valid guest rejected, wrong map or missing kit, `a5e0bc6` | Accept the entire unsigned 32-bit seed range, equip late arrivals and spawn on the dungeon map. | Cover seeds on both sides of 2³¹ and 4294967295, initial join, late join, disconnect and rejoin. Compare host and guest kit, position and stage. |
+| Host reads past old walls on a larger floor, `a5e0bc6` | Send a full wall snapshot when dimensions change. | Travel into the larger final level and back through a fresh run. Compare wall lengths, doors and next delta on both peers. |
+| Visitor replaced, repeated summon or duplicate credit, `a5e0bc6` | Finale always Visitor. At two-thirds health a protected transition leads to one seeded support boss from eight. Double support HP, damage and speed. No extra pay or boss credit. | Kill support first, then reverse kill order. Check no second summon, cleanup, relic, lift, bars and rejoin during transition. Use understrip_visitor_test. |
+| Dungeon geometry diverges across clients | G1 matched browser hashes with unsigned mixing, ordered generation, rotation, backtracking and sealing. | Find the first divergent seed and compare RNG calls, markers and terrain. Check junk permits shots but stops movement. Compare all 1,400 reference hashes before considering a fixture refresh. |
+| Crowded city slows or stalls | November work staggered flow fields, moved rebuilds to workers and reduced redundant HUD, lighting and actor work. | Compare identical ticks, path outputs and collisions. Watch stale fields when targets change. Distinguish CPU path cost from GPU fill and submission. |
+| Audio pans backward after switching cameras, `44b414b` | Spatial placement follows the active perspective. Recorded footsteps use prepared takes. | Put one source to the side, rotate 180°, switch F6 views, return to tactical and repeat with distance changes. Run sfx_test and listen in stereo. |
+| Case intro or Locker drops frames | September browser work removed transform readbacks and costly blur. October work constrained background and preview redraws. | Profile layout reads separately from drawing. Check skip, one and five opens, near-end easing and final awarded IDs. Use [case performance notes](dev/CASE_PERFORMANCE_2026-09-29.md). |
+| Plinko freezes then jumps to result, `81b115b` | Polls replaced the view while the same canvas remained. Animation now reads the latest state. | Observe intermediate ball positions across several polls. Test the path as well as final pocket and settlement. |
+| Xbox Edge presents touch UI or runs out of memory, `d942fee`, `4bfccd0` | Browser detection broadened beyond a literal Xbox user-agent string. Controller/TV presentation and memory use changed. | Verify on console where possible, ordinary desktop Edge and a real touch device. Keep scope browser-specific. |
+| Account session invalid, `03e1297` on browser line | Recovery preserves local saves. | With disposable data compare profile, inventory and queued claims before/after expiry, offline launch and reconnect. Never clear the user's profile as a diagnostic shortcut. |
+
+**Balance reference for v0.12.5.** Pit Boss, Custodian, Gatekeeper and Visitor base HP in order are 2,370 / 8,000 / 25,000 / 50,000. Solo Normal after the 1.25 multiplier gives 2,962.5 / 10,000 / 31,250 / 62,500. Account separately for difficulty, extra players and the Gatekeeper pilot. Check `us_deep.gd` and current tests before tuning. Do not apply multipliers twice.
+
+**Known measurement traps.** The [Astra audit](dev/plans/astra-audit.md) documents a forced “raid 7 of 5”, queued events causing an artificial bright frame, and a requested 1080p window that drew 1061 rows. Use legal progression for balance, drain events normally for visual comparisons, and label synthetic stress cases. A test harness artifact is evidence about the fixture until reproduced in normal play.
+
+## Verification
+
+Use standard Godot 4.7.x. Open [the project](godot/project.godot) and press F5 for an interactive run. Use the repository root for commands. Substitute the installed executable path if needed. Read test setup before running it. Keep user data isolated in a disposable profile for tests that touch saves or settings.
+
+```powershell
+godot --version
+godot --headless --path godot --script res://tests/sim_test.gd
+godot --headless --fixed-fps 60 --path godot --script res://tests/warm3d_test.gd
+git diff --check
+git diff --cached --check
+```
+
+Use the relevant script from [godot/tests](godot/tests/) in the same command pattern, following its header for flags and prerequisites. The two examples above are independent. Check each exit code immediately.
+
+| Change | First checks | Evidence still needed |
+|---|---|---|
+| Sim, input or HUD | sim_test, client_test | One normal run, one edge state, screenshots and controller navigation where relevant. |
+| Dungeon | understrip_gen_test, understrip_sim_test, understrip_loot_test, understrip_deep_test, understrip_visitor_test | Use the affected subset. Check actual warnings, shop/lift transitions and a fresh run. |
+| Joining | understrip_join_test, net_test | For network scope, review understrip_connection_test and cross-game drivers separately. Record host direction, transport and rejoin. Local mocks cannot establish internet parity. |
+| Locker, menus, saves | menu_stage_cleanup_test, saves_test, client_test | Use wardrobe_shot and lobby3d_shot for visual checks. Preserve existing settings across restart. |
+| Audio | sfx_test, music_test | Listen for clipping, repetition, wrong direction and scene transition leaks. |
+| Casino | tables_test and relevant UI captures | With isolated fixtures check duplicate requests, hidden cards, leaving a seat, result review and balances. |
+| 3D | warm3d_test, shot3d and targeted rendered captures | Test cold and warm paths, camera return, menu exit, preset change and fallback. Headless checks cannot prove shader timing. |
+
+**Live boundary.** `godot/tests/account_live.gd` creates a real account. Exclude it from routine checks. Inspect peer, relay, account and cross-client drivers for external dependencies. Never run every script by wildcard. Keep production credentials, account IDs, raw saves and service secrets out of examples. Verify current migration state before any authorized backend work. Preserve backup, rollback and read-only postchecks separately from a client rollout.
+
+**Performance evidence.** Keep simulation ticks, camera, clocks, seed, loadout and weather fixed for paired visuals. Time a separate run without screenshot I/O. Record driver, renderer, hardware, preset, viewport, sample size, p50/p95/p99/max and counts over 33 and 50 ms. The Astra guide proposes 35 warm frames then 150–320 measured for smoke. Its HIGH target is 1080p RTX 3060, a busy six-player boss raid, sustained 60 fps and p95 below 16.7 ms. MEDIUM targets 60 on GTX 1660-class hardware and LOW at least 30 on integrated Compatibility. These are targets. Report unmeasured hardware honestly.
+
+**Release evidence.** Tie the executable and pack to a commit, engine, export preset and hashes. Test from the exported pack, including assets, controls, saves, offline startup, return to menu and clean shutdown. Retain the prior known-good artifact. Distinguish local pass, committed, pushed, merged, deployed and verified on the intended device. A website build and a Windows export have different release paths.
+
+## Handoff
+
+For each material update, add a dated entry above the source library, amend the relevant current-state paragraph and preserve earlier decisions with a supersession note. For fixes, record the failing case and a prevention test. For ideas, preserve the request even if deferred. Link original work orders instead of silently rewriting their history.
+
+```text
+Date / branch / base and resulting revision / client / version
+Owner request and source
+Status (idea, decided, implemented, verified, released, deferred or superseded)
+Player-visible result and what stayed unchanged
+Decision, alternatives considered and reason
+Reproduction, cause, fix and regression coverage
+Changed paths, asset provenance and data compatibility
+Commands, environment, results and evidence links
+Untested cases, known risks and rollback
+Next unresolved decision and who owns it
+```
+
+**Keeping the ledger current.** Its scope is pinned below. For a new edition, compare each store's `git log --all --format="%H %cs %s"` with the existing IDs. Deduplicate by full hash, retain older rows if refs disappeared, add newly discovered history and update the tip definitions. Recheck all relative links. For a quick handoff between editions use `git log --oneline fb7977f..HEAD` on a descendant desktop branch. Include unpublished changes separately.
+
+### 26 December 2026 · First and third person fixes
+
+```text
+Branch: codex/graphics-overhaul, c00c2d6 -> d54bea8 (pushed) -> fb7977f (pushed). Client: Godot desktop. Version unchanged.
+Owner request: Big U's playtest of the 25 December build, then "1 and 2" from the to-do list drawn from this book.
+Status: implemented and tested. No playtest of either commit reported yet.
+```
+
+- **Player-visible result.** Kill effects, tracers, muzzle flashes, boss warnings, the spotter's laser and a SPOTTED tag show in first and third person. Shieldbearers keep a weapon after the break. The crash from Area 67's hum, on closing the game or leaving that level, is fixed. The five Understrip kill effects without models (`bust`, `plumes`, `jackpot`, `dissolved`, `abducted`) now show in every view.
+- **Unchanged.** The simulation, saves and network data. For `fb7977f`, paired captures of the usual view matched the previous commit: 30 warning cases in the Yard and three in the Understrip, apart from the cursor, a pause menu and a fading banner.
+- **Evidence.** sim_test, client_test, warm3d_test (headless and in a window), understrip_client_test, understrip_deep_test, understrip_visitor_test, understrip_playtest_test, sfx_test, music_test and menu_stage_cleanup_test pass. Windows 10, RTX 3060, Compatibility renderer. The local export `Palisade Graphics Overhaul Test 3` opened and closed cleanly three times. The Test and Test 2 folders are kept for comparison.
+- **Untested.** A full boss fight or complete run in the F6 views, other graphics cards, and multiplayer. Warnings were checked in staged scenes.
+- **Next.** Big U plays Test 3 and decides on the warning circles in [Open questions](#open-questions-for-future-work).
+- **Assigned to Astra on 26 December.** Check its branch for progress. Models for those five kill effects, then the new look on Riverbend, Quarry, Frostpeak, City Black Out and the PvP Yard, one map per approval. Work order: [dev/plans/astra-next-maps-and-kill-effects.md](dev/plans/astra-next-maps-and-kill-effects.md). It uses its own worktree and the branch `codex/maps-and-kill-effects`.
+
+### Astra progress
+
+**26 December 2026 · Godot desktop · [Original work order](dev/plans/astra-next-maps-and-kill-effects.md).** This supersedes the earlier “not started” note. The [game worktree](../astra-maps/) is on `codex/maps-and-kill-effects` at `d54bea8`. The [model library](../astra-models/) is on `codex/astra-finishers` at `2852ba9`. Both sets of changes are uncommitted. The separate desktop commit `fb7977f` is outside the tested Astra base. No merge, push, export or release of these changes. Get Big U’s approval before each commit and each push. After an approved library commit, refresh the game’s `LIBRARY.txt` pin before committing the game.
+
+#### Five 3D finishers · Approved by Big U in chat
+
+Bust scatters seven cards and flips them face down. Showgirl Plumes bursts into feathers and sequins. Jackpot lands three sevens before paying out coins. Dissolved melts into a bubbling pool. Abducted lifts a figure into a saucer. Its measured peak was 1.777 tiles under the 1.9-tile tunnel ceiling.
+
+- **Production.** Original [editable Blender scene](../astra-models/art/3d/source/astra/finishers.blend) and [generator](../astra-models/art/3d/tools/understrip_finishers.py). Five catalogued GLBs match their SHA-256 checksums. [V3Fx](../astra-maps/godot/scripts/view3d/v3_fx.gd) keeps attached details together, animates the authored pivots and fades effects over live raiders. Removing the five models and their catalog entries restores painted fallback.
+- **Verification.** [Motion clip](../bench/astra/v4/fx-review/finishers.mp4), [120 comparison pairs](../bench/astra/v4/fx-review/review.html) and [test record](../bench/astra/v4/fx-review/handoff.md). Tactical, third person and first person were captured in the Yard and Flood Tunnels on High and Low. The four requested tests and [finishers_test](../astra-maps/godot/tests/finishers_test.gd) passed.
+- **Open for Claude.** The tested `V3Warm.due()` skips the Understrip. First Bust took 36.7 ms versus 16.7 ms on repeat with competing Godot processes. Recheck first use in isolation before drawing a performance conclusion. The warm-up file remained untouched.
+
+#### Riverbend · Implemented locally, awaiting Big U’s review
+
+Standard and XL co-op Riverbend now use mossy soil, low-bank silt and gravel, wet tree trunks, repaired plank bridges, a graduated gauge, a weathered winch and reeds. Shared Astra assets provide lumber, forts and block textures. Foam follows the normal and flooded banks. A dotted line inside the channel came from rounding at shared tile edges. Encoding each tile’s origin with its edge flags fixed it. Campaign and PvP presentations, simulation, resource counts, collisions, saves, networking and 2D remain unchanged.
+
+- **Verification.** [32 comparison pairs](../bench/astra/v4/river-review/review.html) include day, dusk, night, flood, recession and both sides of the Ferryman. The matched Yard and Understrip control frames had zero differing RGB pixels. Simulation, client, warm-up and [river_art_test](../astra-maps/godot/tests/river_art_test.gd) passed. The new test checks shoreline flags, bridge counts, flood overlay reuse, grid visibility, missing-atlas fallback and map transitions. Client shutdown warnings remain in the logs.
+- **Performance.** [Final isolated timing results and rollback](../bench/astra/v4/river-review/handoff.md). Godot 4.7.2 Compatibility, RTX 3060, 1600 × 900, 180 measured frames per preset with 28 staged raiders and the Ferryman. High p95 went from 16.754 to 16.736 ms and Low from 16.753 to 16.780 ms. One Low frame reached 33.423 ms. A separate 360-frame Low repeat peaked at 16.903 ms. A six-player 1080p run and other GPUs remain untested.
+- **Next decision.** Big U reviews Riverbend. Ashfall Quarry is next only after approval, followed by Frostpeak and winter campaign variants, City Black Out and the PvP Yard, each with its own review. Casino work requires a separate request.
+
+## Source library
+
+The following index includes every tracked Markdown file in dev/plans at the desktop baseline. Read each document in its original date and scope. A proposal in this list may already be complete.
+
+- [PALISADE: special ammo and Armory expansion work order](dev/plans/ammo-and-armory-expansion-work-order.md)
+- [PALISADE / ASTRA · Gate 1 · 16 December 2026](dev/plans/astra-audit.md)
+- [Assignment for Astra: 3D kill effects, then the new look on the other maps](dev/plans/astra-next-maps-and-kill-effects.md) (added 26 December)
+- [PALISADE · The Version 4 work order](dev/plans/astra-yard/START-HERE.md)
+- [Tomorrow · Copy this assignment into the agent](dev/plans/astra-yard/TOMORROW.md)
+- [Integration and acceptance · Evidence before expansion](dev/plans/astra-yard/acceptance.md)
+- [Blender production manual · From the reference to a playable asset](dev/plans/astra-yard/blender-production.md)
+- [PALISADE &#124; First-person and third-person camera work order](dev/plans/astra-yard/perspective-camera-work-order.md)
+- [PALISADE / ASTRA 08 · Renderer decision](dev/plans/astra-yard/renderer-decision.md)
+- [Ticket review form](dev/plans/astra-yard/ticket-template.md)
+- [World atlas · Apply the look without cloning the Yard](dev/plans/astra-yard/world-atlas.md)
+- [PALISADE — full-screen flags, richer backgrounds, and natural character animation](dev/plans/backgrounds-and-character-animation-prompt.md)
+- [v0.9.7.1 work order: BETA FEEDBACK PASS](dev/plans/beta-feedback-work-order.md)
+- [v0.9.7.3 work order: CITY BLACK OUT POLISH](dev/plans/blackout-polish-work-order.md)
+- [PALISADE: Blitzkrieg Rush work order (new game mode)](dev/plans/blitzkrieg-rush-work-order.md)
+- [PALISADE v0.9.6.4 work order: campaign rework and the Hybrid Theory Case](dev/plans/campaign-evac-and-finale-work-order.md)
+- [PALISADE FALLS CASINO — expansion and result-review work order](dev/plans/casino-expansion-and-result-review-work-order.md)
+- [v0.10.3 casino games: rules, paytables and math](dev/plans/casino-games-v0103-rules-and-math.md)
+- [v0.10.0 work order: THE CASINO (a walkable Tables map) and ROULETTE](dev/plans/casino-map-and-roulette-work-order.md)
+- [Player-hosted casino lobbies through Render](dev/plans/casino-render-relay-work-order.md)
+- [v0.9.7 work order: CITY BLACK OUT](dev/plans/city-blackout-work-order.md)
+- [v0.9.8.3 work order: FROSTPEAK CLIFFS AND STAIRS](dev/plans/frostpeak-stairs-work-order.md)
+- [Palisade desktop: how the 3D environments are made](dev/plans/godot-3d-environments-guide.md)
+- [PALISADE → GODOT CONVERSION BLUEPRINT](dev/plans/godot-conversion-blueprint.md)
+- [Godot in-game HUD: matching the browser](dev/plans/godot-ingame-hud.md)
+- [Godot port: status against the blueprint](dev/plans/godot-port-status.md)
+- [v0.9.6.5 work order: the Index, boss weaknesses, and +25% boss health](dev/plans/index-and-boss-weakness-work-order.md)
+- [Living World: Stage 0 audit, coverage matrix and first slice](dev/plans/living-world-stage0-audit.md)
+- [PALISADE — Locker collections and Milestones UI](dev/plans/locker-collections-ui-prompt.md)
+- [v0.9.8.2 work order: ANIMATED MENU BACKGROUNDS ON EVERY PAGE](dev/plans/menu-backgrounds-work-order.md)
+- [PALISADE: music swap and five-case opening work order](dev/plans/music-swap-work-order.md)
+- [v0.9.8 / v0.9.9 work order: THE TABLES + NAMEPLATE HEALTH](dev/plans/nameplates-and-tables-work-order.md)
+- [PALISADE — cosmetic fit and remaining safe hardening](dev/plans/next-cosmetics-and-hardening-prompt.md)
+- [PALISADE: THE LIVING WORLD INITIATIVE](dev/plans/palisade-living-world-graphics-work-order.md)
+- [PALISADE — Tung Tung Tung Sahur headgear + Open Games visibility work order](dev/plans/ttts-hats-and-open-games-prompt.md)
+- [THE UNDERSTRIP: the level generator (spec)](dev/plans/understrip-generator.md)
+- [THE UNDERSTRIP: Godot integration handoff](dev/plans/understrip-godot-integration-handoff.md)
+- [THE UNDERSTRIP → Godot: port plan](dev/plans/understrip-godot-port.md)
+- [THE UNDERSTRIP — environmental dressing plan](dev/plans/understrip-set-dressing-plan.md)
+- [Work order: THE UNDERSTRIP, a dungeon-crawler mode](dev/plans/understrip-work-order.md)
+- [THE UNDERSTRIP (v0.12.0): what's still open](dev/plans/understrip/OPEN_ITEMS.md)
+- [THE UNDERSTRIP: M0 pre-production papers](dev/plans/understrip/README.md)
+- [THE UNDERSTRIP: boss move sheets (M0)](dev/plans/understrip/boss-move-sheets.md)
+- [THE UNDERSTRIP: mood boards (M0)](dev/plans/understrip/mood-boards.md)
+- [v0.10.3 deployment, compatibility and rollback](dev/plans/v0.10.3-deploy-and-rollback.md)
+- [PALISADE v0.9.3.1 — security and reliability hardening](dev/plans/v0.9.3.1-hardening.md)
+- [PALISADE v0.9.3.1 — targeted tests, cosmetic polish, music, and safe hardening](dev/plans/v0.9.3.1-polish-music-safe-hardening.md)
+- [PALISADE — v0.9.3.6 and v0.9.3.7 work order](dev/plans/v0.9.3.6-v0.9.3.7-work-order.md)
+- [PALISADE — v0.9.3.9 work order: skill-point cases, in-game UI refresh, tips toggle, headgear polish](dev/plans/v0.9.3.9-work-order.md)
+- [PALISADE: Winter Cosmetics, Delgado Commands, Dead End, Riot Shield Durability, and Four-Angle Catalog](dev/plans/winter-cosmetics-dell-and-dead-end-work-order.md)
+- [PALISADE: Winter Campaign, Elevation, Cosmetics, and Friend Invitations](dev/plans/winter-elevation-campaign-and-friend-invites-work-order.md)
+
+## Commit ledger
+
+407 distinct commits across the three local stores, deduplicated by full Git ID: 405 at first compilation, plus the two desktop commits of 26 December. The other stores were not rescanned for that update. Each row preserves the original subject. Merge, build, rollback and documentation entries are intentional. Use the short ID with git show in the appropriate store. Equal timestamps are ordered by ID. The codes describe ancestry at compilation, not release status.
+
+- **DM** belongs to both the desktop and main histories. **D** belongs to desktop only and **M** to main only, comparing the two pinned tips.
+- **S** is other history in the desktop store. **R** is additional history found only in the older repo store after deduplication. **A** is the separate model library.
+
+### 2026-09-25
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `8cc7934d07` | PALISADE phone version with online co-op |
+| DM | `f839da46f3` | Fix occasional stutter on phones |
+
+### 2026-09-26
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `07aa5fa493` | Modes, upgrades, locker, crosshair; fix stuck touches and start disconnects |
+| DM | `27377763f0` | Faster startup: self-host fonts and PeerJS, lazy-load online play, 2.5 s offline fallback |
+| DM | `fc06cd1f13` | Point fonts at the repo root |
+| DM | `e3999266b6` | PvP (base battle, free-for-all), desktop key prompts, fix mouse aim |
+| DM | `ac3b3c364a` | PvP sniper: 45 per hit, fires 20% slower |
+| DM | `6acb15f6c3` | v0.7: bolt-action sniper, screen shake, 64 stacks and new build costs, text chat, desktop speedup, save backup |
+| DM | `06df10bfaf` | v0.7.1: sniper 47 dmg, 1.0 s bolt cycle (PvP 52 dmg, 1.25 s) |
+| DM | `ca471adb49` | v0.7.2: fill the whole screen when installed on iPhone (no empty band at the bottom) |
+| DM | `5f0ba1e58c` | v0.7.3: relay (TURN) for networks that block direct links; no double room on quick taps |
+| DM | `3dfa1116bd` | v0.8: accounts (guest-first, email sign-in), cloud locker, server-checked rewards |
+
+### 2026-09-27
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `b8e27da76b` | v0.8.2: pump-shotgun Grenadier, Quartermaster class, bosses every 5th raid, wall salvage, Afterglow Case (49 items, Gold tier), effect sounds |
+| DM | `28357501a6` | v0.8.3: open games list, boss case drops, no case cap, confirmed rewards, anti-farming, stronger shotgun |
+| DM | `683f1c8b69` | Add files via upload |
+| DM | `d6ca222010` | v0.8.4: case spin shows rarity + tick sound, menu sounds, music between raids |
+| DM | `0911bf8b3b` | Add dev folder: source, build, tests, server backup |
+| DM | `dab0ad01dc` | Add dev folder: source, build, tests, server backup |
+| DM | `d83a7bb241` | v0.8.6: locker music + fixes |
+| DM | `07157ff39c` | v0.8.7 shards classes and dell |
+| DM | `e36cc0e4b7` | 0.8.8 split |
+| DM | `e42d958c41` | v0.8.9: upgrade wardrobe artwork and cosmetic lighting |
+| DM | `b39c8ebfeb` | v0.8.10: align tracers and muzzle flashes with weapon barrels |
+| DM | `ec70f4ff6a` | v0.8.11: upgrade tracer artwork and animated kill effects |
+| DM | `5f4e8efacc` | v0.8.12: center desktop menus and adapt mobile layouts |
+| DM | `14b750c192` | v0.8.13: add account-backed party lobby and refine cosmetics |
+| DM | `a16fec78d2` | v0.8.14: add chromatic aberration to Glitch Line |
+| DM | `3b4e310644` | v0.9.0: maps (Riverbend, Ashfall Quarry, XL), Ferryman &amp; Foreman, 4 new raiders, new lobby + backgrounds, Halloween Case drops |
+
+### 2026-09-28
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `202c4003d7` | v0.9.1 fixes n tweaks |
+| DM | `ec43652983` | v0.9.1 skill trees and modifiers |
+| DM | `57d5285b4b` | v0.9.2.1 controller |
+| DM | `b93face3b2` | v0.9.3 flag and extra cosmetics |
+
+### 2026-09-29
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `98bb522cef` | Optimize case intro canvas workload |
+| DM | `4c8dd3deb0` | Avoid case reel transform readbacks |
+| DM | `a49df0896f` | Remove expensive case overlay blur |
+| DM | `566e30e60b` | Match case reel easing without transform reads |
+| DM | `54282bb669` | v0.9.3.1 — security and reliability hardening |
+| DM | `cea4636df5` | v0.9.3.1 |
+| DM | `39ec2b47d7` | v0.9.3.2 candidate |
+| DM | `2268c35600` | v0.9.3.3 Milestone cosmetics |
+| DM | `854265d7f5` | v0.9.3.4 cosmetic tweaks |
+| DM | `4033d34e0f` | minor fix for v0.9.3.4 |
+
+### 2026-09-30
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `ff3a628c0f` | Import in-progress v0.9.3.5 cosmetics work from local checkout |
+| DM | `cd60334578` | Finish v0.9.3.5: verify live migration, fix Class Issue tile, archive evidence |
+| DM | `0aaa6b5346` | Merge main (8429ca0) into v0.9.3.5 branch |
+| DM | `e07a535061` | v0.9.3.5: finish release (Locker fix, migration rename, tests, evidence, docs) |
+| DM | `8429ca0623` | 0.9.3.5 fixes |
+| DM | `92f3fdb14c` | v0.9.3.6: keep run progress through drops and rejoins, 30/60 FPS setting, Delgado |
+| DM | `5fb2cc81b4` | v0.9.3.6: record applied rejoin migration and approved compensation |
+| DM | `359d98df24` | v0.9.3.6: keep run progress through drops and rejoins, 30/60 FPS setting, Delgado |
+| DM | `604cafa0cf` | v0.9.3.7: touch auto-lock, in-game settings, Nightmare + Boss Rush second boss; audit |
+| DM | `b5b883804a` | v0.9.3.7: update lobby and v090 tests for in-game settings and the live-run start guard; evidence |
+| DM | `db64d16d46` | v0.9.3.7: touch auto-lock, in-game settings, Nightmare + Boss Rush second boss |
+| DM | `afeeb272fe` | v0.9.3.8: every boss kill counts toward boss milestones, for everyone in the match |
+| DM | `dbbc966141` | v0.9.3.8: every boss kill counts toward boss milestones, for everyone in the match |
+| DM | `7afdd2a9d0` | Record v0.9.3.8 milestone backfill (approved, applied, verified) |
+| DM | `d1835761a4` | Add v0.9.3.9 work order (SP cases, HUD refresh, tips toggle, headgear polish) |
+| DM | `4229cc3cb7` | v0.9.3.9: skill points for Supply Cases, landscape HUD, tips toggle, headgear polish |
+| DM | `be80035fd9` | v0.9.3.9: full suite 53/53 |
+| DM | `12ffedc82e` | v0.9.3.9: record applied buy_case_sp migration (20260930084544) |
+| DM | `cd85ef10c5` | v0.9.3.9: skill points for Supply Cases, landscape HUD, tips toggle, headgear polish |
+| DM | `4987bd3e50` | v0.9.3.10: fix Boonie/Witch brim gap, real bone on Bone-Button Wrap, bigger skull seal |
+| DM | `0de5de286a` | v0.9.3.10: fix Boonie/Witch brim gap, real bone on Bone-Button Wrap, bigger skull seal |
+| DM | `da1a1ffbb2` | Quick cleanup: stop publishing dev/ on Pages, move wav master, drop dead html, runner browser fallback |
+| DM | `167f9d53ad` | Quick cleanup: stop publishing dev/ on Pages, move wav master, drop dead html, runner browser fallback |
+| DM | `87d56a1a34` | Add Blitzkrieg Rush game-mode work order |
+| DM | `6206d515e6` | Blitzkrieg Rush work order: individual evacuation phase and mode-specific modifiers |
+| DM | `487f5323e5` | Blitzkrieg Rush work order: Big U's evac decisions and half-reward rules |
+| DM | `39d4e837af` | Blitzkrieg Rush work order: BLITZKRIEG RUSH milestone ladder and rewards |
+| DM | `f3de07f3dd` | Blitzkrieg Rush work order: Big U's boss, evac and reward decisions; Blitzkrieg Case with themed tracers, kill FX and Hellgate background |
+| DM | `0e89b9684a` | v0.9.4.0 WIP: Blitzkrieg Rush mode, Final Blitz, evacuation, variant bosses, blitz modifiers |
+| DM | `5bc03f97c3` | v0.9.4.0 candidate: Blitzkrieg Rush (Final Blitz, evacuation, five Blitzkrieg bosses, rewards, ladder, Blitzkrieg Case, migration not yet applied) |
+| DM | `92a21ec3a2` | v0.9.4.0: fix in-between bosses (swallowed line), Blitz ladder last in the Locker, older tests updated; full suite 58/58 |
+| DM | `ed811657c8` | v0.9.4.0: migration applied live (20260930141401), status updated |
+| DM | `ff2af571a5` | v0.9.4.0: Blitzkrieg Rush (#8) |
+| DM | `c8ff61b2e0` | v0.9.5.0: Menu overhaul (#9) |
+| DM | `a32576517e` | Add Sahur hats and Open Games work order |
+| DM | `1f94c203e6` | v0.9.5.1: Sahur headgear and Open Games visibility |
+| DM | `b93649447c` | docs: confirm v0.9.5.1 Pages deployment |
+
+### 2026-10-01
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `ac0e049d9e` | v0.9.5.2: special ammo and compact Armory |
+| DM | `cd5ee1f8d1` | docs: confirm v0.9.5.2 Pages deployment |
+| DM | `3d54055496` | fix: publish Blitz rooms in Open Games |
+| DM | `92d3c16608` | v0.9.6.0: Frostpeak, Whiteout campaign and winter collection |
+| DM | `2ef550fa6a` | docs: confirm v0.9.6.0 Pages deployment |
+| DM | `cfca0e59ed` | docs: preserve UTF-8 in winter release records |
+| DM | `07eb5e54d5` | perf: cache static background at viewport resolution |
+| DM | `526831bad0` | Add winter models, Delgado commands, Dead End, shield durability and catalog |
+| DM | `358696b543` | Replace soundtrack and add atomic five-case openings |
+| DM | `33a61a23e5` | Record v0.9.6.2 deployment and await cache activation in asset test |
+| DM | `03bff4d672` | Fix skipped case carousels and remove default yellow shoulder marker |
+| DM | `0756beb8b9` | Remove shoulder marker from all character render paths |
+
+### 2026-10-02
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `674f33e446` | v0.9.6.3: frame rate, CPU and network efficiency (#11) |
+| DM | `d3c21b4af2` | docs: confirm v0.9.6.3 Pages deployment (#12) |
+
+### 2026-10-03
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `6251316d59` | Work order: campaign rework (resources stay open, map evacs, Whiteout Gauntlet finale) |
+| DM | `cbf8ca8ca4` | Work order: campaign rework ships as v0.9.6.4 |
+| DM | `3934f9f6ae` | Work order v0.9.6.4: Big U's campaign decisions, and the Hybrid Theory Case corrected to fit the codebase (server catalog, jersey flag, win-drop rule) |
+| DM | `65cc4caf3e` | Work order v0.9.6.4: H1-H5 decided, nothing open |
+| DM | `ce325f7757` | Campaign: the Yard's metal opens after raid 2 and every later map starts with all resources open |
+| DM | `f063e077a0` | Campaign: 15 s map evacs after raids 3, 6 and 9 (shieldbearers and grenadiers only; left behind = half health, no salvage, recorded for the claim; nobody out = EVAC FAILED); protocol yard-24 |
+| DM | `41d1407e51` | Campaign: the Whiteout Gauntlet replaces the single-boss finale (6 waves of 2 Rime + 1 pool boss, cap 8, 110% health, evac at 0:30, combined boss bar, cleared waves in the claim) |
+| DM | `7c7df4a867` | Campaign tests: winter tests go through the map evac (skipMapEvac hook) and expect the gauntlet; campaign and winter tests join the full list |
+| DM | `af4d80701e` | Full test list: add poll_backoff, four winter tests and the four campaign tests |
+| DM | `cf0909340c` | v0.9.6.4 B: Hybrid Theory Case client (57 items, jersey body, hats, kill effects, backgrounds) |
+| DM | `da07ba2bac` | v0.9.6.4 server migration (not applied): gauntlet payouts, chapter evacs, Hybrid Theory Case |
+| DM | `bafc8e6a94` | v0.9.6.4: footer and STATUS section (build follows after the suite run) |
+| DM | `11590083fc` | v0.9.6.4 build (yard-24, footer v0.9.6.4); cosmetics_migration stubs the Hybrid registrations |
+| DM | `5cf04bff8d` | v0.9.6.4 evidence (screenshots at three sizes) and a comment placement fix in the migration |
+| DM | `a657a48b8b` | v0.9.6.4 server applied: hybrid catalog and gauntlet rewards |
+| DM | `61d95f72b9` | v0.9.6.4: campaign map evacs, the Whiteout Gauntlet and the Hybrid Theory Case (#13) |
+| DM | `1548cf294c` | Fix the class cards highlighting the previous class; rename Job to Class in the menus |
+| DM | `87ea91039b` | Merge pull request #14 from lopoke89-ops/claude/lucid-curie-491na1 |
+| DM | `ff1d121e40` | Plan v0.9.6.5: Index page, boss weaknesses, +25% boss health (awaiting decisions) |
+| DM | `b50851c162` | v0.9.6.5 plan: Big U's answers, Ferryman weak to Lightning, eight new boss attacks drafted |
+| DM | `f21fadf910` | v0.9.6.5 plan: +35% weakness bonus, Harbinger on Lightning, Overdrive replaces Rubble Spray |
+| DM | `fd1210a70e` | plan: tests expect 1.35x |
+| DM | `f0e27eb298` | v0.9.6.5: Index page, boss weaknesses, +25% boss health, eight new boss moves |
+| DM | `d979e88a7a` | STATUS: v0.9.6.5 section |
+| DM | `d08b871f91` | v0.9.6.5: update three tests for +25% health / yard-25; evidence and screenshots |
+| DM | `8b7f46f809` | v0.9.6.5: the Index, boss weaknesses, +25% boss health, eight new boss moves (#15) |
+| S | `56dea605db` | Plan v0.9.7: City Black Out work order (awaiting decisions D1-D10) |
+| S | `d9584021a0` | v0.9.7 Phase 0: big-map engine (heap pathfinding, chunked scenery, culling) and the city map |
+| S | `f64b383716` | City Black Out phase 0: dedupe city sandbag rings, thin reach-test spawns on big maps, pin city boss order |
+| S | `8c57e2be15` | City Black Out phase 1: POIs as stakes with their own structures, streetlamps, city light pools, concrete pads |
+| S | `adf146d3e4` | City Black Out phase 2: the run loop (gathering, POI attacks minors then majors, held/lost/pull-back, quiet repairs, perks, final push with penalties and boss cap, Destroyer slot), per-POI flow fields, road-preferring paths; blackout_run test |
+| S | `6f17c835df` | City Black Out phase 3: THE SUPREME DESTROYER (back rockets, fire/lightning gun, poison gas, minefield, orbital cannon below 40%; 7x health, weak to AP; Index card); blackout_destroyer test |
+| S | `64638311fa` | City Black Out phase 4: yard-26 POI summary and near-only raiders on the city, HUD phase box and mini-map with attack arrow, BLACK OUT mode button and setup copy, Index points section, music routing; blackout_network test |
+| S | `11e4939afe` | City Black Out phase 5: rewards. Claims (cv:5: stages, POIs held, majors, the Destroyer), no-account locker on the server's rules, BLACK OUT ladder with a counter per step and its six items (Night Shift, Blackout Helmet, Streetlight, Orbital Strike, Lit Skyline, Gold Night Shift), results screen; server migration built from the live function text (not applied, awaiting approval); blackout_map, blackout_perf, blackout_migration, blackout_rewards tests |
+| S | `eef2cfaa0f` | v0.9.7: keep City Black Out claims queued until the server knows the mode, version footer, STATUS and evidence notes |
+| S | `573f10db9b` | v0.9.7: final-push boss bar label, mini-map under the boss bars on narrow screens, release screenshots at three sizes |
+| S | `f020727419` | v0.9.7: the City Black Out migration is applied live |
+| DM | `1f892c6fa1` | v0.9.7: City Black Out (#16) |
+| S | `79230b0569` | Beta compensation: today's lost runs paid as full wins (applied live, Big U's request) |
+| S | `fe39c69aa5` | Compensation script: fix header comment |
+| S | `4762a9a2a8` | Work order: v0.9.7.1 beta feedback pass (Black Out salvage, ready-up before the push, readable round messages, Phantom headwear, lobby ready-up, zoom slider) |
+| S | `86f3eb8eb8` | Work order v0.9.7.1: Big U's F8 (everyone readies up), F9/F10 (zoom desktop only), F11 (zoom in PvP) |
+| S | `74436057c3` | Work order v0.9.7.1: all decisions made (F5: no forced start, everyone readies or the full 90 s) |
+| S | `9226fd2b39` | Merge main (v0.9.7 squash) into the branch |
+| S | `3a1ae51ae4` | v0.9.7.1 §4: the Phantom wears headwear again (drawn solid over the see-through figure); headgear_fit checks every hat on him |
+| S | `6ae6a940ac` | v0.9.7.1 §1+§2: Black Out salvage (round pay, starting purse, push bonus, bounties x1.25, armory at held POIs, 35 s gaps) and a READY UP stage before the final push (90 s or everyone ready, nobody can force it); yard-27 |
+| S | `f09ac682a9` | v0.9.7.1 §3: readable round messages (queued, phase messages 6 s on a coloured band, minor 3.5 s, darker panel and bigger detail text, latest phase message under the phase box, tap to dismiss, Settings &gt; Message time); toast_queue test |
+| S | `51f3e69bea` | v0.9.7.1 §5: lobby ready up (guests READY, rows and count show it, the host's START stays locked until every guest is ready, settings changes clear it); online tests ready up through a debug hook, lobby.js tests the real flow |
+| S | `3b55cab7ec` | v0.9.7.1 §6: desktop zoom (Settings &gt; ZOOM 70-140% and the mouse wheel, saved per device, one scenery rebuild per change; phones keep their view); zoom_setting test, desktop 70% run in blackout_perf; version footer v0.9.7.1 |
+| S | `c6ec573c6a` | v0.9.7.1: STATUS entry and evidence notes |
+| S | `ef3ecb5257` | v0.9.7.1: push-bonus float clear of the round pay; campaign_map_evac tolerates one regen tick in the left-behind frame; release screenshots at three sizes |
+| DM | `1e24b90f16` | v0.9.7.1: beta feedback pass (#17) |
+| DM | `836e0ee208` | v0.9.7.2: new main menu music, music starts on the first click (#18) |
+| DM | `a5204b44bc` | v0.9.7.3: City Black Out polish (banners, streetlamps, mini-map) (#19) |
+
+### 2026-10-04
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| S | `04b6caec97` | v0.9.7.2: Big U's Pali Mix as the main menu music; music wakes on the first tap, click or key anywhere (the menu was silent until a tab was pressed); offline cache drops replaced tracks; menu_music_start test |
+| S | `c8a8012ef9` | Merge main (v0.9.7.1 squash) into the branch |
+| S | `14630dd25c` | Work order: v0.9.7.3 City Black Out polish (smaller top banners, brighter streetlamps, mini-map top right) |
+| S | `1cecd6cb9e` | Work order v0.9.7.3: Big U's decisions (smaller top banners and 4.5/3 s in every mode, centred text, boss bars stay, more and bigger lamps) |
+| S | `f7ff84ba5f` | v0.9.7.3: smaller top banners in every mode, brighter streetlamps, mini-map top right |
+| S | `36f3c8e14c` | v0.9.7.3: guard banner placement during start-up; evidence |
+| S | `2c5206ca6a` | Merge main (v0.9.7.2 squash) into the branch |
+| S | `0a37eb5d7f` | Merge main (v0.9.7.3 squash) into the branch |
+| S | `514d333d3b` | Work order: v0.9.8 nameplate health and the Tables (blackjack, hold'em) |
+| S | `815520dfb8` | Work order: record Big U's round-1 decisions; Tables first; round-2 questions |
+| S | `859e01b8d0` | Work order: round-2 decisions (straight shards, side bet as asked, unlimited top-ups); lean test plan |
+| S | `820280b31b` | v0.9.8: THE TABLES (Blackjack and Texas Hold'em for shards) |
+| DM | `1b2df63db6` | v0.9.8: THE TABLES (Blackjack and Texas Hold'em for shards) (#20) |
+| S | `58c74e880c` | Merge main (v0.9.8 squash) into the branch |
+| S | `d2b4c22181` | Account bonus: 250 shards for every account, now and on sign-up (applied live) |
+| S | `c1a208da30` | Record Big U's 1,000-shard gift to three players (applied live) |
+| S | `e7e054ed9a` | v0.9.8.1: Tables fixes: host starts, no clock in a hand, 60 s between hands, clearer screens |
+| DM | `7ea9089a41` | v0.9.8.1: Tables fixes (host starts, no clock in a hand, 60 s between hands, clearer screens) (#21) |
+| S | `f3c411b2ad` | Work order: v0.9.8.2 animated menu backgrounds on every page |
+| S | `257eeb8c3f` | v0.9.8.2: animated menu backgrounds move on every page |
+| S | `f2b55ad43b` | v0.9.8.2: keep the Locker fast with the animated background (3/4-res phone background, figure and tracer dirty boxes) |
+| S | `278ffd0695` | Merge main (v0.9.8.1 squash) into the branch |
+| DM | `dbb4302707` | v0.9.8.2: animated menu backgrounds on every page (and a faster Locker) (#22) |
+| S | `f769861887` | Work order: v0.9.8.3 Frostpeak cliff clipping into the stairs (left side) |
+| S | `8f87b1471e` | v0.9.8.3: Frostpeak cliffs stop clipping into the stairs; handrails and cliff texture |
+| S | `0557fd891e` | Merge main (v0.9.8.2 squash) into the branch |
+| DM | `92407ca581` | v0.9.8.3: Frostpeak cliffs stop clipping into the stairs (plus handrails and cliff texture) (#23) |
+| S | `13c5fce8d0` | v0.9.9: health above heads; the top-left health panel is gone during matches |
+| S | `4a0aac2ba8` | Merge main (v0.9.8.3 squash) into the branch |
+| DM | `04da6b7c6d` | v0.9.9: health above heads; the top-left health panel is gone during matches (#24) |
+| DM | `146e7403cb` | Faster test suite: parallel runner, tags, and condition waits instead of fixed pauses (#25) |
+
+### 2026-10-05
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| S | `0b58ab5065` | Test runner: parallel suite with tags, stale-build guard, failed/changed re-runs |
+| S | `1a641fde05` | Tests wait for conditions instead of fixed pauses (validation run in progress) |
+| S | `aced053b3f` | Rebuild (frame counter for the debug ready flag) |
+| S | `beb475323b` | controller test: wait for the game to find the fake controller (it scans once a second) instead of a fixed pause |
+| S | `81308e4c98` | presentation_network: wait for the remote pose to settle instead of a fixed 0.55 s (failed under parallel load) |
+| S | `630c9a1410` | STATUS: test suite speed-up |
+| S | `01e02aaf8b` | Merge main (v0.9.9 squash) into the branch |
+| S | `148974a1eb` | Work order v0.10.0: the casino map and roulette (awaiting decisions C1-C12) |
+| S | `a6483b40f9` | Work order v0.10.0: Big U's decisions C1-C12 (American wheel, walk-only, always no limit, 3D dealers, THE PALISADE FALLS CASINO) |
+| S | `7d31d1136a` | Work order v0.10.0: audit findings A1-A14 folded in; fair-play ticket; Hold'em folded-hand reveal bug (F1 open) |
+| S | `960964d476` | v0.9.9.1: Hold'em no longer reveals folded hands (the deck stays in the server's hand log) |
+| S | `d9410cdc23` | Merge main (test-suite squash) into the branch |
+| DM | `7fa1325095` | v0.9.9.1: Hold'em no longer reveals folded hands (hotfix) + casino work order (#26) |
+| S | `b85fba0cea` | v0.10.0 server: roulette (American, always no limit), player seeds and committed server seeds, per-card fingerprints, room seating, hand history, daily books check |
+| S | `5251d4c41b` | v0.10.0 casino map (WIP): THE PALISADE FALLS CASINO layout, art, neon, dealers, seating hooks; rooms migration; yard-28 seat field |
+| S | `3b2b89c8d6` | v0.10.0 casino: walk up and sit (E / SIT), the table sheet, roulette board and wheel, peek, hand history with the in-browser check, house rules, the TABLES front door; casino_map test, tables_ui rewritten |
+| S | `1942189354` | v0.10.0: STATUS, evidence, work-order corrections (A6, the edge tolerance), footer; the winning number lights up on the board once the spin lands |
+| S | `129d879b7b` | v0.10.0 roulette: taps can't be lost (bets go down on release; the board isn't rebuilt when nothing changed) and a poll answered from before your tap no longer wipes it; tables_ui: the highlight waits for the ball, exact books check, no stale-view clicks |
+| S | `4cff89da66` | Merge main (v0.9.9.1 squash) into the branch |
+| S | `b5844a1239` | tables: a full table refuses a seat again (the check had slipped into a comment, so it would take a buy-in for a seat that doesn't exist); roulette_engine covers it |
+| S | `b463f1e797` | STATUS: v0.10.0 deployed |
+| DM | `0b74003e54` | v0.10.0: THE PALISADE FALLS CASINO (#27) |
+| DM | `c7d54ce1d2` | casino ambience |
+| DM | `dfb2be6656` | Record gift of 750 shards to lopoke89 (applied live) |
+| DM | `b4eb3096e0` | Casino playlist: 11 ambience tracks, casino only, true shuffle with 5 s crossfades |
+| DM | `ca90257131` | v0.10.1: version footer and STATUS for the casino playlist |
+
+### 2026-10-06
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `8a2f5b80ed` | Work order: casino expansion (Craps, Baccarat, slots, Plinko) and result review, revised for v0.10.1 |
+| DM | `fba66b9af7` | v0.11.0 (WIP) server: baccarat, craps, slots and Plinko engines; result review timing and receipts; stations, operation ids and one-seat-per-account in the transaction |
+| DM | `6b7f2216ed` | v0.11.0 (WIP) backend tests: casino_server (operation ids, stations, seat races, craps roll-out, baccarat disclosure, books); schema.sql refreshed through v0.11.0 and the restore checks the casino |
+| DM | `ae68869a38` | v0.11.0 (WIP) client: craps and baccarat tables, sixteen playable slot cabinets and a Plinko board on the casino floor; their sheets and reveal animations; the result review and receipt for every game; LAST RESULT; operation ids; history CHECK for the new games; yard-29 |
+| DM | `29ad4c335e` | v0.11.0 candidate: rules and math report, deploy and rollback plan, STATUS, footer v0.11.0, evidence (screenshots, perf vs v0.10.1, test outputs); v090 and controller test expectations brought up to date |
+| DM | `7fff4b8a1a` | v0.11.0 deployed: migration (in two parts, with a backup schema), tables function version 9, main at 29ad4c3 |
+| DM | `f97149fcd5` | v0.11.0 deploy record: the site went live at 03:22 UTC (Pages run 84); what's left (next-day books check, delete tables-staging, drop the backup schema) |
+| DM | `81b115b7b1` | v0.10.3: relabel the casino release (was v0.11.0) and fix the Plinko ball freezing mid-drop |
+| DM | `ef88512a18` | v0.10.3: the Plinko evidence from the ball-tracking run; STATUS records the regression run (45/46) and that blackout_network's intermittent failure predates this release |
+| DM | `493d31a483` | v0.10.3 deploy record: tables version 11 (comment-only, byte-identical), the version 10 deployed outside this session, the migration history row renamed |
+| DM | `9ea6a47775` | Deploy record: Pages built nothing for pushes that moved main and the branch together; push main on its own |
+| DM | `f71417f22c` | v0.10.3 live at 04:28 UTC (Pages run 85): footer v0.10.3 and the Plinko fix |
+| DM | `76b5c90bb5` | v0.10.4 |
+
+### 2026-10-08
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| S | `39da600f3d` | Add persistent casino staging server and fenced transactions |
+| S | `901b3e3ae9` | Initialize isolated casino staging and record live access checks |
+| S | `a925454fbe` | Support rotatable Supabase server keys in casino REST adapter |
+| S | `a42d17a91b` | Verify real staging casino accounts and record deployment handoff |
+| S | `b0476cefd5` | Publish casino identities before movement during slow joins |
+| S | `70556d6143` | Handle empty recovery RPC responses and exercise all live casino games |
+| S | `65ba8db6c5` | Record verified Render deployment and live casino settlement evidence |
+| S | `0874ae40ea` | Measure casino capacity and coalesce slow movement receivers |
+| S | `897e1eb437` | Bound controller refresh latency and reduce movement overhead |
+| S | `731e6f7d03` | Confirm committed casino seats and preserve pending cash-outs |
+| S | `3cb3cecec9` | Record release gates, screen evidence and Free capacity failure |
+| DM | `10c629ef25` | Relay player-hosted casino lobbies through Render Free |
+| DM | `0f7a9a0dea` | Verify Free relay and serialize account verification |
+| DM | `08a20fdca4` | Complete Free casino relay release verification |
+| DM | `55da1b3cac` | Publish v0.10.5 player-hosted casino relay |
+| DM | `035a242700` | Record final relay staging and production configuration |
+| DM | `4902668143` | Record verified public v0.10.5 relay release |
+
+### 2026-10-09
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `5791cf3003` | Fund SLIM from settled casino net losses with a persistent wallet |
+| DM | `814908c406` | Keep casino relay tokens current and allow two minutes to reconnect |
+
+### 2026-10-10
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `121028a524` | v0.10.7: close the casino state leak (own-name request dispatch), heads-up Hold'em with SLIM, centred baccarat/craps chips |
+
+### 2026-10-11
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `96e65ecff4` | v0.10.8: casino sounds for winning and losing, a fanfare for big wins |
+| DM | `4c2676972c` | v0.10.9: widen the casino table panel to 40% of the screen on desktop |
+| R | `400b593d3a` | On main: v0.10.10 reconnect grace (120s, RECONNECTING countdown) - not shipped |
+| R | `a004cfa1a1` | index on main: 4c26769 v0.10.9: widen the casino table panel to 40% of the screen on desktop |
+
+### 2026-10-13
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `d6f4771aa1` | Godot conversion blueprint, revised to v0.10.9 |
+| DM | `0ba07fc5a8` | Godot blueprint: record the owner's Oct 13 decisions (v0.10.9 target, Windows + Steam/Epic, browser/standalone cross-play, casino relay; DEF-02/03 accepted) |
+| DM | `61c72ced23` | Blueprint: tables-staging neutralised (v3 inert stub, no DB access, JWT required) |
+
+### 2026-10-14
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `a3956add24` | Godot client: Phase 1 slice (Yard, Soldier, building, riflemen raids) |
+| DM | `447429ba17` | Godot client: all seven raider types, Delgado's AI, sound and music |
+| DM | `51802fb493` | Godot client: the Yard's bosses and the armory |
+| DM | `edc7390e36` | Godot client: ten more bosses and the skill tree |
+| DM | `7807b12cec` | Godot port status report against the blueprint |
+| DM | `e8f77164aa` | Godot client: Sniper, Grenadier and Quartermaster |
+| DM | `9fa64ab3e2` | Godot client: maps (Riverbend, Quarry, Frostpeak, XL) and modes |
+| DM | `08a9ebd171` | Godot client: Operation Whiteout campaign |
+| DM | `13e0cb6356` | Godot client: City Black Out, the city, ground chunks |
+| DM | `6c2a82402f` | Godot client: presentation |
+| DM | `d6b49d4daa` | Godot client: menus, settings and input |
+| DM | `995f34802b` | Port status: presentation, menus and input are in |
+
+### 2026-10-15
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `93778004d0` | Godot client: cosmetics catalog and the locker |
+| DM | `f6786f6ff9` | Godot client: the wardrobe figure, outfit looks and auras |
+| DM | `07589dcb1b` | Godot client: tracers, kill effects and their sounds |
+| R | `d5f52cb3e1` | Add complete 3D model library with portable GLB exports |
+| A | `3b9662d9dc` | Add complete Palisade 3D asset library |
+| A | `e3ad1c64e4` | Refine all tracers as bullets with source-matched runtime trails |
+| A | `6f2ade8988` | Rig and animate the complete character collection with modular loadouts |
+
+### 2026-10-17
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `335ff3c5f9` | Godot client: the 78 lobby backgrounds |
+| DM | `33be6ff1dc` | Godot client: the Locker and case openings |
+| DM | `6080196419` | Port status and README: cosmetics are in |
+| DM | `b6e4b88f11` | Godot client: accounts on the browser's Supabase project |
+| DM | `b88711d0a7` | Godot client: a multi-player sim, Base Battle and Free-for-all, PeerJS transport |
+| DM | `3e0874cba6` | Godot client: the yard-29 online protocol (host and guest), PvP rewards |
+| DM | `15996e57e7` | Godot client: online play in the game, cross-play with the browser |
+| DM | `5498573658` | Godot client: PvP HUD and stakes, the lobby's size, spectating after evac |
+| DM | `3db9fdea86` | Godot client: friends, invitations and the open games list |
+| DM | `6a0e078a93` | Godot client: the casino floor |
+| A | `7c11ceee4f` | Add comprehensive Godot implementation blueprint and tested integration recipes |
+| DM | `d0b9609a0d` | Godot client: the Windows export preset and build script; the menu, finale and casino music files |
+| DM | `76381e5cfe` | Godot client: best runs and the save backup, in the browser's save-code format |
+| DM | `357d86d44a` | Godot client: a Reduce motion setting, a quiet boot screen |
+| DM | `44725e1c62` | Godot client: a guest's room session survives a restart for an hour, so the host restores their kit |
+| DM | `283e5e6e60` | Godot client tests: PvP cross-play (Godot hosts a Free-for-all, the browser hosts a Base Battle) |
+| DM | `b1675c8724` | Godot client: leaving a run early pays what was held; a run cut short by a crash pays at next start |
+| DM | `e46082c572` | Godot client: join browser-hosted casino lobbies (R codes) over the casino relay |
+| DM | `78c69c63fe` | Godot README: online play, friends, saves and backup, the Windows build |
+| DM | `afc24051a4` | Godot client: the casino's seven table games, and the menu, finale and casino music |
+| DM | `64a5444c45` | Godot docs: the casino, online and music in the README; the port status brought up to date |
+| DM | `6f33bf0115` | Ignore the Windows build output (export/) |
+| DM | `ae68007ee6` | Casino relay: let in the desktop game, which sends no Origin |
+| DM | `bc9b3a3742` | Godot desktop port, and the casino relay admits the desktop game (#30) |
+| DM | `cc9a34245e` | Godot casino: stand up from a seat left behind on an earlier visit before sitting |
+| DM | `b43e0375fe` | Godot casino: stand up from a seat left behind before sitting (#31) |
+| DM | `b8affae53b` | Godot docs: rooms hold up to six players (as the game and the browser enforce), not four |
+| A | `75540237eb` | Add standalone weapon models and per-character attach profiles |
+| DM | `6628ddf0ec` | The back roll for every class, in the browser and the desktop game (v0.11.0, protocol yard-30) |
+| DM | `858ca8b29e` | Godot tests: the roll screenshot script's uid |
+| DM | `0111180122` | Site build v0.11.0: the back roll (protocol yard-30) |
+| DM | `a0fd0ae99d` | v0.11.0: the back roll for every class (#32) |
+| D | `20aefd643f` | Godot: the 3D lobby and Locker with the model library |
+| D | `6e08a31bc8` | Ignore agent worktrees |
+| D | `dbf17daa4c` | Godot 3D view, checkpoint 1: the people in the game from the model library |
+| D | `e50f8a7c0a` | Godot menus: the browser's desktop shell and PLAY page |
+| D | `3c889b05d5` | Godot 3D view, checkpoint 2: the world in 3D |
+| D | `c8967f37de` | Godot 3D view, checkpoint 3: effects in 3D |
+
+### 2026-10-18
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| D | `81ed81f789` | Godot menus: the Locker, the case opening and the armory in the browser's look |
+| D | `e7415a8b38` | Godot 3D view, checkpoint 4: performance, quality knobs, docs |
+| D | `5c5f725ec9` | Merge branch 'worktree-agent-af0cdbacbf6c0f609' into claude/nice-brahmagupta-dm3mx6 |
+| D | `84c75a5e85` | Merge branch 'worktree-agent-abb28fc11beb2425f' into claude/nice-brahmagupta-dm3mx6 |
+| D | `b59291fcc4` | client_test: find the Locker inside the menu shell |
+| D | `6c449c87e9` | Merge remote-tracking branch 'origin/claude/nice-brahmagupta-dm3mx6' into claude/palisade-godot-milestones-ggzdpn |
+| D | `5136c618bf` | Godot hub menu: the browser's background, stage framing and Locker buttons |
+| D | `0821e5e3c3` | Godot settings: display mode, window size and FPS limit |
+| D | `6925928c58` | Godot settings: a GRAPHICS card for the 3D view |
+| D | `8a191a15b6` | Godot: a check for the Windows build, from its own pack |
+
+### 2026-10-19
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| D | `fd3584097e` | Godot: animated skins keep their effects on the 3D models |
+| D | `cb39266943` | Godot: ENTER THE CASINO opens an online casino room |
+| D | `f737305b3a` | Stage 7: roll the way you're moving, in the browser and Godot |
+| D | `c5fde154a0` | Stage 8: Windows build with Stages 5–7, checked from its own pack |
+| DM | `8078859218` | v0.11.1: roll the way you're moving (browser) |
+| DM | `f13c745a5c` | Site build v0.11.1: roll the way you're moving |
+| D | `52c659b3f5` | Handoff: the v0.11.1 website release is built and tested, not yet on main |
+| D | `122e46ee6d` | Handoff: website v0.11.1 is live |
+
+### 2026-10-24
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| D | `e9a1b94052` | Stage 9: playtest results and the plan for the in-game HUD |
+
+### 2026-11-02
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| D | `7e1d1409e2` | Stage 10 (HUD H1): the phase box and tip, built as the browser builds them |
+| D | `6920b4dc94` | Handoff: Stage 10 (HUD H1) and its verification |
+| D | `3b261b5463` | Stage 11 (HUD H2): the build kit, built as the browser builds it |
+| D | `868e860a70` | Handoff: Stage 11 (HUD H2) and its verification |
+| D | `66a8d1e1ec` | Stage 12 (HUD H3): the key bar, banners, kill feed and boss bars, as the browser's |
+| D | `13230058e0` | Handoff: Stage 12 (HUD H3) and its verification |
+| D | `c334519518` | Stage 13 (HUD H4): the mini-map, chat, NEXT LIFE AS and the casino's SIT |
+| D | `004b7ba96d` | Stage 13: Windows build checked from its pack (the HUD too); handoff |
+| D | `b9c3377d9d` | Black Out flow field: flow_to 3x faster, same fields |
+| D | `3d44185804` | 2D lights: visible bounds from this frame, not the last |
+| D | `19db17a941` | Black Out: POI flow fields a step after the stake's |
+| D | `37d485c661` | Raiders' push-apart: far pairs passed over first, same pushes |
+| D | `96f6305238` | Characters: each look's skinned pieces merged into one mesh |
+
+### 2026-11-03
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| D | `353857a59c` | 3D view update: walls, props, ghost, decals and particles do less per frame |
+| D | `23f8eb9693` | Sim: raiders' path, collision and medic helpers read the tables off Frost |
+| D | `9482b58978` | Characters: each look's body drawn over texture arrays |
+| D | `0983efa486` | Fades: see-through copies of the materials, as the renderer ignores transparency |
+| D | `a2e6b80fcf` | HUD and night light: key bar, mini-map and light scan do less per frame |
+| D | `457a7daeb4` | Black Out: flow-field rebuilds in play on worker threads |
+| D | `1fd02612d4` | Black Out field ahead, HUD layout on change, faster iso() |
+| D | `d2fb034985` | Work order: THE UNDERSTRIP, a dungeon-crawler mode (browser first) |
+
+### 2026-11-04
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| DM | `0d401e2125` | THE UNDERSTRIP M0: decisions, mood boards, region 1 room kit, boss sheets, tables |
+| DM | `8d1a39297c` | Understrip plans: the room kit picture moves to its own images folder |
+| DM | `2c3a15ea8f` | Understrip M1: the seeded level generator |
+| DM | `58e3ff0b36` | Understrip M1: the mode, the tunnels' look and the Pit Boss |
+| DM | `3689b1fbbf` | Understrip M1 done: co-op test, trader screen, music, settings, report |
+| DM | `9aab69644a` | Understrip M2: second weapons, loot, perks, relics and elites |
+| DM | `81b107cbcb` | Understrip M3: Shelter 7, Area 67 and their bosses |
+| DM | `3fc7bc4c29` | Understrip M3: the UNDERSTRIP CASE, its 30 items and the server work |
+| DM | `c3ffbecd4a` | Note the pending UNDERSTRIP migration for whoever deploys it |
+| DM | `05a62e23c7` | Understrip M4: help, accessibility, the hum, balance and the budgets |
+| DM | `29807d8d8d` | Site build v0.12.0: THE UNDERSTRIP (not merged) |
+| DM | `3dec72de33` | v0.12.0: THE UNDERSTRIP (release prepared; not merged) |
+| DM | `4421fa9c6d` | Note what's still open for THE UNDERSTRIP |
+| DM | `600bf32dfd` | v0.12.0: THE UNDERSTRIP (#34) |
+| DM | `04698167ba` | v0.12.1: THE UNDERSTRIP playtest pass (light, colour, ammo) |
+| DM | `b67fe67209` | v0.12.1: THE UNDERSTRIP playtest pass (#35) |
+| DM | `39b92a9d59` | v0.12.2: big maps don't draw raiders off the screen (#36) |
+| DM | `8d6d2ee5fc` | v0.12.2: big maps don't draw raiders off the screen |
+| DM | `16e5e49a22` | v0.12.3: Understrip rewards scale with depth; M0 sign-offs done |
+| DM | `25e725e299` | Merge pull request #37 from lopoke89-ops/understrip-signoffs |
+| A | `ae16dbe7ba` | THE UNDERSTRIP: case skins, headgear, tracers and the mode's bosses |
+| S | `7bbf7cc6a0` | Godot (2D line): the UNDERSTRIP CASE and v0.11.1's roll; the port plan |
+| A | `238a02fd15` | THE UNDERSTRIP on weapons-v1: case skins, headgear, tracers and bosses |
+| D | `e7ee057013` | Godot 3D: merge v0.12.3 and THE UNDERSTRIP's G1 and G2 (region 1 playable solo) |
+| D | `8af151740a` | Godot 3D: finish THE UNDERSTRIP's G2 (props, region 1 look, darkness, HUD) |
+| D | `534639dca9` | Godot 3D: THE UNDERSTRIP's G3, G4 and G5 (a whole run, online, rewards) |
+| A | `2852ba9ace` | The Visitor (boss): separate eyes and sculpted ribs |
+| D | `e60164acba` | Art: the reworked Visitor (library 2852ba9) |
+| M | `ae5edfc065` | v0.12.4: Understrip bosses are tougher, each 50% more than the last |
+| M | `36c2ff443b` | Merge pull request #38 from lopoke89-ops/understrip-boss-hp |
+| D | `6ead00d3f6` | Understrip bosses tougher, as the browser's v0.12.4 |
+
+### 2026-11-11
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| M | `c516d26ca5` | v0.12.5: Understrip bosses 2,370 / 8,000 / 25,000 / 50,000; the Visitor calls in help |
+| D | `a5e0bc6425` | Godot 3D: Understrip v0.12.5 bosses, new weapons, join fix, menu shutdown fix |
+| M | `6338971d72` | Merge pull request #39 from lopoke89-ops/understrip-boss-hp2 |
+| D | `4aff8f3f9e` | Cross-play test: drop the drone pack on open floor |
+
+### 2026-11-12
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| D | `a08ef40a04` | Add the desktop 3D environments guide for modeling, design, dressing and perf work |
+| D | `46b58edc72` | Living World stage 0: audit, baseline and the City Black Out neon prototype |
+
+### 2026-11-13
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| D | `53325fff14` | Understrip 3D: rebuild the tunnel view only when it changes |
+| D | `4cc01e341d` | Living World: set dressing for the Understrip and the four co-op maps |
+| D | `4548d46483` | Living World: set dressing for the casino |
+
+### 2026-11-17
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| D | `d942fee593` | Browser: treat Edge on Xbox as a TV with a controller, not a touch phone |
+| M | `04b243ada7` | Merge pull request #40 from lopoke89-ops/xbox-edge-controls |
+| M | `9434e9231e` | Browser: treat Edge on Xbox as a TV with a controller, not a touch phone |
+
+### 2026-11-30
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| M | `03e129707f` | Recover invalid account sessions without discarding local saves |
+
+### 2026-12-03
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| M | `299cdfdfee` | Merge pull request #41 from lopoke89-ops/xbox-device-memory |
+| M | `4bfccd04dc` | Xbox: recognise the console without "Xbox" in the UA, drop touch, cut memory |
+
+### 2026-12-04
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| M | `fc273e8e8f` | Housekeeping after the UNDERSTRIP releases (docs and snapshots only) |
+| M | `e6161c1c3f` | Merge pull request #42 from lopoke89-ops/understrip-housekeeping |
+
+### 2026-12-16
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| D | `96ef5b5617` | Godot: avoid rebuilding the Custodian hall on door changes and stabilize Locker layout |
+
+### 2026-12-24
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| D | `828cf5c2be` | Godot: graphics overhaul for the Yard and the Understrip, first and third person views |
+| D | `c91968d7fb` | Godot: release the shared Astra art when the game closes |
+| D | `b2d4a9be2d` | Astra: Blender sources, art generators, audit and Yard plans |
+
+### 2026-12-25
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| S | `d83dcd42dc` | v0.12.6: recorded sound effects, placed left and right |
+| S | `5579b92b56` | Desktop: the recorded sounds, placed left and right |
+| S | `7e29d878ff` | v0.12.7: hits you can feel, and the character painters keep working |
+| D | `20e071e43c` | Agent note: work on the Godot build, not the browser game |
+| D | `1a89f7c1b3` | Desktop: the recorded sounds, placed left and right |
+| S | `393ea07578` | v0.12.8: raiders move like people |
+| D | `44b414b2f4` | Godot: sounds follow the first and third person cameras; recorded footsteps |
+| M | `7d03646e13` | Agent note: work on the Godot build, not the browser game |
+| D | `a1aa43cf01` | Godot 3D: no single-frame stalls when a raid brings on something new |
+| D | `740b6315b4` | Merge claude/godot-yard-hitches: no single-frame stalls in Yard raids |
+| D | `c00c2d60f3` | Agent note: the Yard raid stutter is fixed |
+| M | `dd03251c4e` | Agent note: the Yard raid stutter is fixed |
+
+### 2026-12-26
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| D | `d54bea8635` | Godot 3D: kill effects and tracers in first and third person; armed raiders after a shield breaks |
+| D | `fb7977f87f` | Godot: boss warnings in first and third person, no F6 stall, no crash from Area 67's hum |
