@@ -37,7 +37,7 @@ function godot(role, dir) {
   const p = spawn(GODOT, ['--headless', '--path', ROOT, '--script', 'res://tests/cross_game_driver.gd', '--', '--role', role, '--dir', dir], { stdio: ['ignore', 'pipe', 'pipe'] });
   const g = { lines: [], exit: null, errs: 0 };
   let buf = '';
-  p.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); if (/^(OK|FAIL|DRIVER)/.test(l)) { g.lines.push(l); console.log('  godot: ' + l) } else if (/SCRIPT ERROR/.test(l)) { if (g.errs++ < 5) console.log('  godot! ' + l) } } });
+  p.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trimEnd(); buf = buf.slice(i + 1); if (/^(OK|FAIL|DRIVER)/.test(l)) { g.lines.push(l); console.log('  godot: ' + l) } else if (/SCRIPT ERROR/.test(l)) { if (g.errs++ < 5) console.log('  godot! ' + l) } } });
   p.stderr.on('data', d => { const s = String(d); if (/SCRIPT ERROR/.test(s) && g.errs++ < 5) console.log('  godot! ' + s.split('\n')[0]) });
   p.on('exit', c => { g.exit = c });
   return g;
@@ -81,7 +81,7 @@ async function godotHosts(b, port) {
   // a wall through the browser's own build message, at whichever neighbour the host accepts
   await P.evaluate(() => { const p = __pal.player, i = Math.floor(p.x), j = Math.floor(p.y); for (const [a, c] of [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1]]) __pal.NET.toHost({ t: 'b', i: i + a, j: j + c, s: 0, d: false }) });
   const hw = await until(() => exists(dir, 'hostwall.txt') && fs.readFileSync(path.join(dir, 'hostwall.txt'), 'utf8').trim(), 30000);
-  if (hw) { const [i, j] = hw.split(',').map(Number); check(await until(() => P.evaluate(([i, j]) => !!__pal.walls[j * 16 + i], [i, j]), 8000), 'the Godot host\'s wall appears in the browser (' + hw + ')') }
+  if (hw) { const [i, j] = hw.split(',').map(Number); check(await until(() => P.evaluate(([i, j]) => !!__pal.walls[j * __pal.N + i], [i, j]), 8000), 'the Godot host\'s wall appears in the browser (' + hw + ')') }
   check(await until(() => exists(dir, 'raid.txt') && P.evaluate(() => __pal.game.phase === 'raid' && __pal.enemies.length > 0), 20000), 'Godot\'s raiders show up in the browser');
   check(await P.evaluate(() => __pal.enemies.every(e => typeof e.type === 'string' && e.hp > 0 && e.hp <= 1)), 'raider rows decode (types, health shares)');
   await P.evaluate(() => __pal.NET.toHost({ t: 'c', m: 'hello from browser' }));
@@ -92,7 +92,7 @@ async function godotHosts(b, port) {
   check(errs.length === 0, 'no browser errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   put(dir, 'done.txt', '1');
   await until(() => G.exit !== null, 20000);
-  check(G.exit === 0 && G.lines.includes('DRIVER PASS'), 'the Godot side passed');
+  check(G.exit === 0 && G.lines.includes('DRIVER PASS'), 'the Godot side passed (exit ' + G.exit + ')');
   check(G.errs === 0, 'no Godot script errors (' + G.errs + ')');
   await P.close();
 }
@@ -129,7 +129,7 @@ async function browserHosts(b, port) {
   put(dir, 'hostrolled.txt', '1');
   await sleep(700); await H.keyboard.up('KeyD');
   const bt = await until(() => exists(dir, 'built.txt') && fs.readFileSync(path.join(dir, 'built.txt'), 'utf8').trim(), 20000);
-  if (bt) { const [i, j] = bt.split(',').map(Number); const ok = await until(() => H.evaluate(([i, j]) => !!__pal.walls[j * 16 + i], [i, j]), 8000); check(ok, 'Godot\'s wall stands on the browser host (' + bt + ')'); if (ok) put(dir, 'wallok.txt', '1') }
+  if (bt) { const [i, j] = bt.split(',').map(Number); const ok = await until(() => H.evaluate(([i, j]) => !!__pal.walls[j * __pal.N + i], [i, j]), 8000); check(ok, 'Godot\'s wall stands on the browser host (' + bt + ')'); if (ok) put(dir, 'wallok.txt', '1') }
   else check(false, 'Godot built nothing');
   await H.evaluate(() => { __pal.startRaid(); for (const p of __pal.players.values()) { p.max = 99999; p.hp = 99999 } });
   await sleep(2500);
@@ -143,7 +143,7 @@ async function browserHosts(b, port) {
   check(errs.length === 0, 'no browser errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   put(dir, 'done.txt', '1');
   await until(() => G.exit !== null, 20000);
-  check(G.exit === 0 && G.lines.includes('DRIVER PASS'), 'the Godot side passed');
+  check(G.exit === 0 && G.lines.includes('DRIVER PASS'), 'the Godot side passed (exit ' + G.exit + ')');
   check(G.errs === 0, 'no Godot script errors (' + G.errs + ')');
   await H.close();
 }
@@ -167,7 +167,7 @@ async function godotHostsFfa(b, port) {
   check(errs.length === 0, 'no browser errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   put(dir, 'done.txt', '1');
   await until(() => G.exit !== null, 20000);
-  check(G.exit === 0 && G.lines.includes('DRIVER PASS'), 'the Godot side passed');
+  check(G.exit === 0 && G.lines.includes('DRIVER PASS'), 'the Godot side passed (exit ' + G.exit + ')');
   check(G.errs === 0, 'no Godot script errors (' + G.errs + ')');
   await P.close();
 }
@@ -193,7 +193,7 @@ async function browserHostsBase(b, port) {
   check(errs.length === 0, 'no browser errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   put(dir, 'done.txt', '1');
   await until(() => G.exit !== null, 30000);
-  check(G.exit === 0 && G.lines.includes('DRIVER PASS'), 'the Godot side passed');
+  check(G.exit === 0 && G.lines.includes('DRIVER PASS'), 'the Godot side passed (exit ' + G.exit + ')');
   check(G.errs === 0, 'no Godot script errors (' + G.errs + ')');
   await H.close();
 }

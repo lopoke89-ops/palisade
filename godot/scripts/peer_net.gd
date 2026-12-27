@@ -423,6 +423,11 @@ func _on_sdp(type: String, sdp: String, c: Conn) -> void:
 	if not _conns.has(c.cid):
 		return
 	c.pc.set_local_description(type, sdp)
+	# Always be the side that opens the DTLS handshake. Newer Chromes (post-quantum keys) open it with a message too big for
+	# one packet, which mbedTLS (inside webrtc-native) can't read as the server: every join of a browser room timed out.
+	# A browser that is offered "active" answers "passive"; our own library reads its role from that answer.
+	if type == "offer":
+		sdp = sdp.replace("a=setup:actpass", "a=setup:active")
 	var payload := {"sdp": {"type": type, "sdp": sdp}, "type": "data", "connectionId": c.cid}
 	if type == "offer":
 		payload.merge({"label": c.label, "reliable": c.reliable, "serialization": "json", "metadata": null})

@@ -773,6 +773,7 @@ func pvp_down(p: Dictionary, own) -> void:
 			flt(p.x, p.y - 0.25, "+%d" % v, "#e2b436")
 		ev({"k": "killfx", "x": p.x, "y": p.y, "fx": k.get("kfx", "none"), "id": k.id})
 		personal(k, "restock")
+		personal(k, "~k")
 	ev({"k": "feed", "text": "%s ▸ %s" % [k.name.to_upper(), p.name.to_upper()] if k != null else "%s WENT DOWN" % p.name.to_upper(), "col": team_col(k) if k != null else "#9a8f7a"})
 	if pvp() == "base":
 		var help := false
@@ -816,6 +817,26 @@ func hurt_ally(a: Dictionary, d: float) -> void:
 		hurt_player(a, d)
 
 
+## what the shooter's own screen hears of a hit, as the browser does it: "~h" a hit, "~H" a sniper's, "~s" stopped by a shield
+func feel_hit(own, heavy: bool, stopped: bool = false) -> void:
+	var p = payer(own)
+	if p != null:
+		personal(p, "~s" if stopped else ("~H" if heavy else "~h"))
+
+
+## which way a raider was last hit, so the browser can knock him down that way
+func struck(e: Dictionary, dx: float, dy: float, power: float) -> void:
+	e.hit_dir = Vector2(dx, dy).normalized()
+	e.hit_pow = power
+	e.hit_at = game.time
+
+
+func _fell(e: Dictionary) -> void:
+	var dir: Vector2 = e.get("hit_dir", -e.get("aim", Vector2.DOWN))
+	var fresh: bool = game.time - e.get("hit_at", -9.0) < 0.25
+	ev({"k": "fall", "id": e.id, "dx": dir.x, "dy": dir.y, "pow": e.hit_pow if fresh else 1.0})
+
+
 func hurt_enemy(e: Dictionary, d: float, own = null, quiet: bool = false) -> void:
 	if understrip() and e.get("inv", 0.0) > 0:
 		if not quiet:
@@ -829,6 +850,7 @@ func hurt_enemy(e: Dictionary, d: float, own = null, quiet: bool = false) -> voi
 		emit(e.x, e.y, "blood")
 	if e.hp <= 0 and not e.get("dead", false):
 		e.dead = true
+		_fell(e)
 		game.stats.dropped += 1
 		if understrip():
 			game.us.stats.kills += 1
@@ -843,6 +865,7 @@ func hurt_enemy(e: Dictionary, d: float, own = null, quiet: bool = false) -> voi
 			if p != null:
 				p.kills += 1
 				ev({"k": "killfx", "x": e.x, "y": e.y, "fx": p.get("kfx", "none"), "id": p.id})
+				personal(p, "~K")
 		else:
 			award(own, e)
 
@@ -891,12 +914,17 @@ func explode(x: float, y: float, R: float = 1.65, power: float = 1.0, own = null
 		if fc > 0 and not (pvp() != "" and src != null and src.team == c.team):
 			hurt_stake(48.0 * fc * power, c)
 	if not raid:   # a raider's rocket or charge doesn't hurt raiders
+		var felt := false
 		for e in enemies:
 			if e.get("burrow", false):
 				continue
 			var f: float = fall.call(hdist(x, y, e.x, e.y))
 			if f > 0:
+				struck(e, e.x - x + 0.001, e.y - y, 2.4)
 				hurt_enemy(e, 62.0 * f * power, own)
+				felt = true
+		if felt:
+			feel_hit(own, false)
 	if pvp() != "":
 		for a in players.values():
 			if not a.alive or (src != null and not rivals(src, a)):
@@ -2412,6 +2440,7 @@ func update_bullets(dt_all: float) -> void:
 				for o in players.values():
 					if o.alive and not (o.prot > 0) and not roll_safe(o) and o.id != b.own and (pvp() == "ffa" or o.team != b.pt) and Vector2(o.x - b.x, o.y - b.y).length() < 0.3:
 						hurt_player(o, bdmg(b) * (Pal.PVP.snipe if b.heavy else Pal.PVP.dmg), b.own)
+						feel_hit(b.own, b.get("heavy", false))
 						b.dead = true
 						break
 			elif b.team == 0:
@@ -2432,10 +2461,13 @@ func update_bullets(dt_all: float) -> void:
 								if ap_rank < 0:
 									emit(b.x, b.y, "spark", 2, 2)
 									sfx("shieldhit", b.x, b.y)
+									feel_hit(b.own, false, true)
 									b.dead = true
 									break
 								shield = [0.5, 0.6, 0.7, 0.85, 1.0][ap_rank]   # armor piercing: 50% through the shield, up to 100% at rank 4
+						struck(e, b.vx, b.vy, 1.7 if b.get("heavy", false) else 1.0)
 						hurt_enemy(e, bdmg(b) * shield * boss_weak(e, b), b.own)
+						feel_hit(b.own, b.get("heavy", false))
 						ammo_hit(e, b)
 						if understrip(): UsLoot.bullet_hit(self, e, b)
 						b.dead = true
@@ -3035,6 +3067,7 @@ func award(own, e: Dictionary) -> void:
 	p.kills += 1
 	flt(e.x, e.y - 0.2, "+%d" % v, "#e2b436")
 	ev({"k": "killfx", "x": e.x, "y": e.y, "fx": p.get("kfx", "none"), "id": p.id})
+	personal(p, "~k")
 
 
 func ammo_hit(e: Dictionary, b: Dictionary) -> void:

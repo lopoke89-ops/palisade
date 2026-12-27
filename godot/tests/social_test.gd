@@ -24,9 +24,13 @@ class Fake:
 	var lobbies: Array = []
 	var invited: Array = []
 	var answered: Array = []
+	var old_room := false   # the friend hosts on a copy from before v0.12
+	var listed := ""   # the last open-games question
 
 	func call_(method: String, path: String, body, h) -> Dictionary:
 		log.append(method + " " + path.split("?")[0])
+		if path.contains("lobbies?select=code"):
+			listed = path
 		var now := int(Time.get_unix_time_from_system())
 		if path.begins_with("/auth/v1/token"):
 			return {"ok": true, "status": 200, "j": {"access_token": "h.e30.s", "refresh_token": "r2", "expires_in": 3600, "user": {"id": ME}}}
@@ -77,6 +81,8 @@ class Fake:
 				return {"ok": true, "status": 200, "j": {"duplicate": false}}
 			"/rest/v1/rpc/lobby_invite_answer":
 				answered.append([body.p_id, body.p_accept, body.p_proto])
+				if old_room and body.p_proto != PalNet.PROTO_OLD:
+					return {"ok": false, "status": 400, "j": {"message": "Different game version. Reload before joining"}}
 				return {"ok": true, "status": 200, "j": {"code": "ANN1", "incarnation": "inc-9"} if body.p_accept else {}}
 		return {"ok": false, "status": 404, "j": {"message": "no route " + path}}
 
@@ -133,6 +139,9 @@ func _run() -> void:
 	n.me = main.net_me()
 	await S.publish()
 	check(F.lobbies.size() == 1 and F.lobbies[0].code == "ABCD" and F.lobbies[0].proto == PalNet.PROTO and F.lobbies[0].host_id == ME, "a hosted room is listed for everyone")
+	check(F.lobbies[0].name == "%s · DESKTOP" % n.me.name, "and says it's on the desktop build (%s)" % F.lobbies[0].name)
+	await S.refresh_open_games()
+	check(F.listed.contains("proto=in.(yard-31,yard-30)"), "the list asks for browser and older desktop rooms too")
 	check(F.log.has("POST /rest/v1/rpc/room_register"), "and registered for invitations")
 	check(S.can_invite(), "the host can invite friends")
 	await S.invite({"id": ANN, "username": "ann"})
@@ -149,6 +158,11 @@ func _run() -> void:
 	await S.answer_invite(S.invites[0], true)
 	check(F.answered[0] == ["inv-1", true, PalNet.PROTO], "answered with this game's protocol")
 	check(n.code == "ANN1" and n._invite == "inc-9" and (n.mode == "joining" or n.mode == "solo"), "joins the friend's room with its incarnation")
+	n.reset()
+	F.old_room = true
+	F.answered.clear()
+	await S.answer_invite({"id": "inv-2"}, true)
+	check(F.answered.map(func(x): return x[2]) == [PalNet.PROTO, PalNet.PROTO_OLD], "a room on an older copy is answered again under its version")
 	n.reset()
 	print("")
 	print("FAILED %d" % fails if fails else "ALL PASSED")

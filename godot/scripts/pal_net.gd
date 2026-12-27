@@ -10,7 +10,9 @@ extends Node
 ## main.gd owns the screen: it calls host_frame() after sim.update on the host, guest_frame() instead of sim.update on
 ## a guest, and the send_* functions where a guest's actions would otherwise go straight into the sim.
 
-const PROTO := "yard-30"   # yard-30 (v0.11.0): the roll ("dg", and the "dg" field on player rows; any direction)
+const PROTO := "yard-31"   # yard-31 (v0.12): THE UNDERSTRIP. Rooms are listed and invited under this one, as the browser's are
+const PROTO_OLD := "yard-30"   # yard-30 (v0.11.0): the roll. Copies this old can still share every room but THE UNDERSTRIP
+const PLAT := "desktop"   # which build this player runs, for the crew list ("web" in the browser)
 const ROOM_PREFIX := "palisade-yard-27-"
 const CODE_CHARS := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 const LIMITS := {"name": 12, "chat": 120, "cos": 160, "skills": 160, "targetPad": 100, "moveBurst": 2.0}
@@ -214,7 +216,7 @@ func _on_opened(_id: String) -> void:
 		my_id = "host"
 		locked = false
 		_banned.clear()
-		roster = [{"id": "host", "name": me.name, "cls": me.cls, "cos": me.cos, "team": "a", "sk": me.sk}]
+		roster = [{"id": "host", "name": me.name, "cls": me.cls, "cos": me.cos, "team": "a", "sk": me.sk, "plat": PLAT}]
 		status.emit("")
 		broadcast_lobby()
 		room_opened.emit()
@@ -288,7 +290,7 @@ func _on_peer_connected(pid: String) -> void:
 	elif mode == "joining":
 		_host_peer = pid
 		_heard = _now()
-		peer.send(pid, {"t": "hello", "name": me.name, "cls": me.cls, "cos": me.cos, "v": PROTO, "sk": me.sk, "uid": me.uid, "session": session, "invitationSession": _invite})
+		peer.send(pid, {"t": "hello", "name": me.name, "cls": me.cls, "cos": me.cos, "v": PROTO_OLD, "v2": PROTO, "plat": PLAT, "sk": me.sk, "uid": me.uid, "session": session, "invitationSession": _invite})
 
 
 func _on_peer_closed(pid: String) -> void:
@@ -353,7 +355,8 @@ func _host_data(peer_id: String, d: Dictionary) -> void:
 	if t == "hello":
 		if c.pid != "":
 			return
-		if d.get("v") != PROTO:
+		var ver = d.get("v2", d.get("v"))   # "v" stays yard-30 so hosts from before v0.12 still take us
+		if not (ver is String) or (ver != PROTO and not (ver == PROTO_OLD and pick.mode != "understrip")):
 			peer.send(peer_id, {"t": "kick", "why": "Your copy of PALISADE is a different version from the host's. Both of you update or reload."})
 			return
 		var inv: String = str(d.get("invitationSession", ""))
@@ -381,9 +384,10 @@ func _host_data(peer_id: String, d: Dictionary) -> void:
 		c.cls = d.cls
 		c.cos = str(d.cos)
 		c.uid = str(d.get("uid", ""))
+		c.v = ver
 		c.sk = ""   # a guest's skill tree counts once it has been checked against their account (main's check_skills)
 		var team := _lighter(sim.players.values()) if in_game and sim.pvp() == "base" else _lighter(roster)
-		roster.append({"id": c.pid, "name": c.name, "cls": c.cls, "cos": c.cos, "team": team, "sk": ""})
+		roster.append({"id": c.pid, "name": c.name, "cls": c.cls, "cos": c.cos, "team": team, "sk": "", "plat": plat_of(d)})
 		c.sk_claim = str(d.get("sk", ""))
 		peer.send(peer_id, {"t": "welcome", "id": c.pid})
 		if in_game:   # dropping into a game already running
@@ -735,8 +739,22 @@ func guests() -> Array:
 	return roster.filter(func(r): return r.id != "host")
 
 
+## "web" or "desktop", as a player's copy says; "" for copies from before it was sent
+static func plat_of(d: Dictionary) -> String:
+	var s = d.get("plat", "")
+	return s if s is String and s in ["web", "desktop"] else ""
+
+
+## how the crew lists say it: " · DESKTOP HOST", " · WEB", or " · HOST" when the copy is too old to tell
+static func plat_text(r: Dictionary) -> String:
+	var bits: Array = [plat_of(r).to_upper(), "HOST" if r.get("id", "") == "host" else ""].filter(func(b): return b != "")
+	return "" if bits.is_empty() else " · " + " ".join(bits)
+
+
 ## why the host can't start yet ("" when they can)
 func start_block() -> String:
+	if pick.mode == "understrip" and pick.pvp == "coop" and _conns.values().any(func(c): return c.get("pid", "") != "" and c.get("v", PROTO) == PROTO_OLD):
+		return "Someone in the room has an older copy, which can't play THE UNDERSTRIP. They need to update or reload."
 	if pick.pvp != "coop":
 		if roster.size() < 2:
 			return "PvP needs at least two players. Share the code."
@@ -752,8 +770,7 @@ func start_block() -> String:
 func host_started() -> void:
 	for r in roster:
 		r.ready = false   # next time back in the lobby, everyone readies again
-	in_game = true
-	_snap_n = 0
+	in_game = true   # _snap_n keeps counting from match to match: see "n" in _start_msg
 	_fxq.clear()
 	_bullets_seen.clear()
 	for k in _conns:
@@ -790,7 +807,7 @@ func _start_msg() -> Dictionary:
 	var g: Dictionary = sim.game
 	var room = main_ref.cas_room() if g.mode == "casino" and main_ref != null else null
 	var msg := {"t": "start", "room": room, "roster": _roster_now(), "diff": g.diff, "mode": g.mode, "pvp": g.pvp, "map": g.map, "size": g.size, "oct": 0, "gid": g.gid,
-		"mods": sim.mods, "job": g.job, "shots": shots}
+		"mods": sim.mods, "job": g.job, "shots": shots, "n": _snap_n}   # n: state packets up to here belong to the match before
 	if sim.understrip():
 		msg.us = [int(g.us.seed), int(g.us.level), int(g.us.lives)]
 	return msg
@@ -1127,7 +1144,7 @@ func make_snap(with_walls: bool) -> Dictionary:
 	var S: Dictionary = g.stats
 	var s := {"t": "s", "n": _snap_n, "ph": g.phase, "w": g.wave, "bk": int(g.get("bosses", 0)), "tm": r2(g.timer), "q": g.queue.size(), "tt": r2(g.time),
 		"won": 1 if g.won else 0, "wn": g.get("winner", ""), "sb": int(g.get("sbN", 0)), "wx": 1 if g.get("wx", 0) else 0, "sd": 1 if g.get("sd", false) else 0,
-		"er": _end_reason(), "ed": 0, "qc": [q.get("mode", "follow"), q.get("completedRaids", 0), q.get("layoutSize", 4), q.get("status", "")],
+		"er": _end_reason(), "ed": 2.1 if _end_reason() == "deadend" else 0.0, "qc": [q.get("mode", "follow"), q.get("completedRaids", 0), q.get("layoutSize", 4), q.get("status", "")],
 		"cs": flat.call(sim.cores, func(c): return [r2(c.hp), c.max, 1 if c.flash > 0 else 0]), "st": [S.dropped, S.built, S.lost, S.repairs, S.revives],
 		"pl": sim.players.values().map(func(p): return _trim(_pl_state(p))), "ps": _slow_rows(),
 		"qm": [r2(q.x), r2(q.y), r2(q.aim.x), r2(q.aim.y), ceili(q.hp), q.max, 1 if q.alive else 0, r2(q.revive), int(g.get("dellLv", 0))],
@@ -1162,7 +1179,9 @@ func make_snap(with_walls: bool) -> Dictionary:
 	if not g.sbLog.is_empty():
 		s.sl = g.sbLog
 	if not sim.terr_log.is_empty():
-		s.tr = sim.terr_log
+		s.tr = []   # tile, type, tile, type... as the browser sends and reads it
+		for tk in sim.terr_log:
+			s.tr.append_array([int(tk), int(sim.terr[int(tk)])])
 	if sim.understrip():
 		s.us = UsNet.snap(sim)
 	if with_walls:
@@ -1238,6 +1257,8 @@ func _record(evs: Array) -> void:
 			"toast_to":
 				if e.id != my_id:
 					_send_to(e.id, {"t": "t", "b": e.title, "s": e.body})
+			"fall":   # the browser draws a raider falling the way he was hit
+				_fxq.append(["d", e.id, r2(e.dx), r2(e.dy), r2(e.pow)])
 			"feed":
 				_fxq.append(["q", e.text, e.col])
 
@@ -1296,7 +1317,7 @@ func _guest_data(d: Dictionary) -> void:
 				opt.us_lives = int(us[2])
 			sim.new_game(-1, pick.diff, {}, opt)
 			sim.game.joinHeld = null
-			_last_n = 0
+			_last_n = int(d.get("n", 0))   # a late packet from the last match must not end this one
 			sim.bullets.clear()
 			_replay(d.get("shots", []))
 			in_game = true
@@ -1583,14 +1604,15 @@ func _apply_snap(s: Dictionary) -> void:
 	if s.has("wl"):
 		_decode_walls(s.wl)
 	var tr: Array = s.get("tr", [])
-	if tr.size() != sim.terr_log.size():
+	if tr.size() != sim.terr_log.size() * 2:
 		var i := 0
+		sim.terr_log = []   # here it stays a plain list of tiles, as on a host
 		while i + 1 < tr.size():
 			var k := int(tr[i])
 			if k >= 0 and k < sim.N * sim.N:
 				sim.terr[k] = int(tr[i + 1])
+			sim.terr_log.append(k)
 			i += 2
-		sim.terr_log = tr.duplicate()
 		sim.mark_flow()
 	sim.flood_on = s.get("fo", 0) != 0
 	if sim.understrip() and s.has("us"):
@@ -1601,7 +1623,7 @@ func _apply_snap(s: Dictionary) -> void:
 		g.sbLog = s.sl.slice(0, 100)
 	if sim.pvp() != "":
 		g.won = sim.player.team == g.winner if sim.pvp() == "base" else my_id == g.winner
-	if g.get("mode", "") == "blitz" and g.phase == "over":
+	if sim.blitz() and sim.pvp() == "" and g.phase == "over":
 		g.won = sim.player.get("out", false)   # each soldier's own evacuation decides their result
 	if g.phase == "over" and not was_over:
 		sim.ev({"k": "over", "win": g.won})

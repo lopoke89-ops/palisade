@@ -48,6 +48,7 @@ func _run() -> void:
 	main.profile.cloud = false
 	main.profile.persist = false
 	main.settings.data.name = "Godot"
+	main.settings.data.build = true   # whatever this PC last played with
 	main.settings.data.setup.cls = "soldier" if role in ["host", "ushost"] else "sniper"
 	main.net.opts = {"host": "127.0.0.1", "port": 9000, "path": "/", "secure": false, "ice": []}
 	if role == "host":

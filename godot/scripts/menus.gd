@@ -21,7 +21,7 @@ const MODE_HINT := {
 	"blackout": "City Black Out: a night city. Hold eight points as bosses hit them one by one, then defend Main Command against the Supreme Destroyer.",
 	"understrip": "THE UNDERSTRIP: a dungeon crawl from the casino's flood tunnels down through Shelter 7 to Area 67. Ten levels from the seed, four bosses, Neon Shrines and shared lives. Solo, or a squad online.",
 }
-## THE UNDERSTRIP (v0.12): playable solo; the room picker doesn't offer it until cross-play (yard-31) is ported
+## THE UNDERSTRIP (v0.12): solo, or in a room with desktop and browser players (yard-31)
 const US_SOLO := ["understrip", "THE UNDERSTRIP"]
 const CLASS_TEXT := {
 	"soldier": ["the door problem", "Burst carbine: 3 rounds a pull, up to 9 with DAMAGE upgrades. Builds 40% faster and takes more hits."],
@@ -1668,7 +1668,7 @@ func show_lobby() -> void:
 	col.add_child(_online_msg)
 	var M: Dictionary = PalMaps.MAPS.get(n.pick.map, PalMaps.MAPS.yard)
 	var mode: String = n.pick.mode
-	var lenw: String = {"endless": "endless", "campaign": "Operation Whiteout", "blitz": "Blitzkrieg Rush", "blackout": "City Black Out", "casino": "the casino"}.get(mode, mode + " raids")
+	var lenw: String = {"endless": "endless", "campaign": "Operation Whiteout", "blitz": "Blitzkrieg Rush", "blackout": "City Black Out", "casino": "the casino", "understrip": "The Understrip"}.get(mode, mode + " raids")
 	var what: String = "Base battle" if pv == "base" else ("Free-for-all" if pv == "ffa" else "Co-op · %s%s · %s · threat: %s" % [M.name, " XL" if n.pick.size == "xl" else "", lenw, str(Pal.DIFF[n.pick.diff].name).to_lower()])
 	var rd2 := (" · %d / %d READY" % [rn, gs.size()]) if not gs.is_empty() else ""
 	var note := ""
@@ -1705,7 +1705,7 @@ func show_lobby() -> void:
 		var r: Dictionary = n.roster[i]
 		var tm: Dictionary = Pal.TEAMS.get(r.get("team", "a"), Pal.TEAMS.a)
 		var txt := "%s · %s%s%s%s" % [str(r.name).to_upper(), Pal.CLASSES.get(r.get("cls", "soldier"), Pal.SOLDIER).name, (" · " + tm.name) if pv == "base" else "",
-			" · HOST" if r.id == "host" else (" · READY ✓" if r.get("ready", false) else " · NOT READY"), " · YOU" if r.id == n.my_id else ""]
+			PalNet.plat_text(r) if r.id == "host" else PalNet.plat_text(r) + (" · READY ✓" if r.get("ready", false) else " · NOT READY"), " · YOU" if r.id == n.my_id else ""]
 		var edge := Color(tm.col) if pv == "base" else (Color("#e0664a") if pv == "ffa" else (Color("#8fe0a0") if r.id != "host" and r.get("ready", false) else Color("#5b7a52")))
 		var rid: String = r.id
 		crew.add_child(_roster_row(txt, edge, UiKit.BONE, (func(): n.kick(rid)) if host and r.id != "host" else Callable()))
@@ -1913,12 +1913,13 @@ func show_pause() -> void:
 		v.add_child(sg)
 		v.add_child(_l("Following host" if follow else "Holding the base", "m4", 11, Color("#a9bccb")))
 		col.add_child(v)
-	if m.net.mode == "host" and m.net.in_game:
+	if m.net.is_online() and m.net.in_game:
+		var hosting: bool = m.net.mode == "host"
 		var cv := UiKit.vbox(4)
-		cv.add_child(_l("CREW · HOST CONTROLS", "s8", 13, UiKit.OWARN, 0.22))
+		cv.add_child(_l("CREW · HOST CONTROLS" if hosting else "CREW", "s8", 13, UiKit.OWARN, 0.22))
 		for r in m.net.roster:
 			var rid: String = r.id
-			cv.add_child(_roster_row("%s · %s" % [str(r.name).to_upper(), Pal.CLASSES.get(r.get("cls", "soldier"), Pal.SOLDIER).name], Color("#5b7a52"), UiKit.OBONE, (func(): m.net.kick(rid)) if r.id != "host" else Callable()))
+			cv.add_child(_roster_row("%s · %s%s%s" % [str(r.name).to_upper(), Pal.CLASSES.get(r.get("cls", "soldier"), Pal.SOLDIER).name, PalNet.plat_text(r), " · YOU" if rid == m.net.my_id else ""], Color("#5b7a52"), UiKit.OBONE, (func(): m.net.kick(rid)) if hosting and rid != "host" else Callable()))
 		col.add_child(cv)
 	col.add_child(_fid(UiKit.btn("SETTINGS", "oghost", 16, func(): _go("pause", "settings"), {"h": 46}), "p:settings"))
 	if m.social != null and m.social.active():

@@ -123,7 +123,7 @@ func _load_rooms(ids: Array) -> void:
 	if good.is_empty():
 		rooms = []
 		return
-	var q: Dictionary = await m.account.sb_fetch("/rest/v1/lobbies?select=host_id,code,players,in_game&host_id=in.(%s)&proto=eq.%s&limit=60" % [",".join(good), PalNet.PROTO])
+	var q: Dictionary = await m.account.sb_fetch("/rest/v1/lobbies?select=host_id,code,players,in_game&host_id=in.(%s)&proto=in.(%s,%s)&limit=60" % [",".join(good), PalNet.PROTO, PalNet.PROTO_OLD])
 	rooms = q.j if q.ok and q.get("j") is Array else []
 
 
@@ -309,7 +309,7 @@ func publish() -> void:
 		return
 	var coop: bool = n.pick.pvp == "coop"
 	var cnt: int = m.sim.players.size() if n.in_game and not m.demo else n.roster.size()
-	var body := {"host_id": _me(), "code": n.code, "name": PalNet.clean_chat("%s's game" % n.me.name).substr(0, 24), "mode": n.pick.pvp,
+	var body := {"host_id": _me(), "code": n.code, "name": PalNet.clean_chat("%s · DESKTOP" % n.me.name).substr(0, 24), "mode": n.pick.pvp,
 		"length": n.pick.mode if coop else null, "diff": n.pick.diff if coop else null, "players": clampi(cnt, 1, 6), "in_game": n.in_game, "proto": PalNet.PROTO}
 	await a.sb_fetch("/rest/v1/lobbies", "POST", body, true, 9.0, ["Prefer: resolution=merge-duplicates,return=minimal"])
 
@@ -331,7 +331,7 @@ func refresh_open_games() -> String:
 		return "Can't reach the game server right now. Joining by code still works." if a.state == "down" else "Connecting…"
 	if not await a.fresh_token():
 		return "Couldn't load the list. Joining by code still works."
-	var r: Dictionary = await a.sb_fetch("/rest/v1/lobbies?select=code,name,mode,length,diff,players,in_game&proto=eq.%s&order=updated_at.desc&limit=30" % PalNet.PROTO)
+	var r: Dictionary = await a.sb_fetch("/rest/v1/lobbies?select=code,name,mode,length,diff,players,in_game&proto=in.(%s,%s)&order=updated_at.desc&limit=30" % [PalNet.PROTO, PalNet.PROTO_OLD])
 	if not r.ok or not (r.get("j") is Array):
 		return "Couldn't load the list. Joining by code still works."
 	open_games = r.j.filter(func(g): return g.get("code") != m.net.code)
@@ -380,6 +380,8 @@ func answer_invite(i: Dictionary, yes: bool) -> void:
 	busy = true
 	changed.emit()
 	var r: Dictionary = await m.account.rpc_call("lobby_invite_answer", {"p_id": i.id, "p_accept": yes, "p_proto": PalNet.PROTO})
+	if not r.ok and yes and "Different game version" in str(r.get("j", "")):   # a room hosted on a copy from before v0.12
+		r = await m.account.rpc_call("lobby_invite_answer", {"p_id": i.id, "p_accept": yes, "p_proto": PalNet.PROTO_OLD})
 	busy = false
 	if not r.ok:
 		msg = m.account.err_text(r)

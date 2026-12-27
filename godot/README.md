@@ -291,6 +291,7 @@ Online play and the casino run against local servers, never the live ones:
 |---|---|---|
 | `godot --headless --path godot --script res://tests/net_test.gd` | `node dev/test/peer-server.js` | two Godot games in a room: lobby, start, input, snapshots, building, shopping, chat, leaving |
 | `node godot/tests/cross_game.js` | the peer server and a built site (`dev/build.py`) | Godot and the browser in one game: co-op both ways, a Free-for-all hosted by Godot, a Base Battle hosted by the browser |
+| `node godot/tests/cross_matrix.js --site DIR --godot BIN` | the same | one browser game and one Godot game in every mode and map, both ways round (`--host godot` or `web`, `--only yard,quarry`): the map, ground, walls, raiders, bosses, kills, pay and ending agree, a guest shoots, and the crew list says WEB or DESKTOP |
 | `godot --headless --path godot --script res://tests/relay_test.gd` | `dev/render` node modules | the casino relay client against the real relay with fake sign-in: joining, resuming, refusals, token refresh, a relay restart |
 | `node godot/tests/relay_cross.js` | the same, and a built site | casinos over the relay with the browser, both ways; the real game joining a browser casino; the real game's ENTER THE CASINO with a browser dropping in |
 | `godot --headless --path godot --script res://tests/tables_test.gd` | `dev/test` node modules | every table game against the real `tables` handler on a throwaway Postgres: balances, retries that pay once, CHECK on real and tampered rounds |

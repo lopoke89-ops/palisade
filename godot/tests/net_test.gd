@@ -59,6 +59,8 @@ func _run() -> void:
 	check(await _wait(func(): return G.mode == "guest" and H.roster.size() == 2, 15, [H, G]), "the guest joins: roster of two")
 	check(await _wait(func(): return G.roster.size() == 2, 5, [H, G]), "the guest sees the lobby")
 	check(G.my_id == "g1" and H.roster[1].name == "Gus" and H.roster[1].cls == "quartermaster", "named g1, Gus the quartermaster")
+	check(PalNet.plat_text(H.roster[0]) == " · DESKTOP HOST" and PalNet.plat_text(G.roster[1]) == " · DESKTOP", "the crew list says who plays on what")
+	check(PalNet.plat_text({"id": "host"}) == " · HOST" and PalNet.plat_text({"id": "g1", "plat": "<b>"}) == "", "an old copy, or a made-up build, gets no label")
 	check(H.start_block().begins_with("Everyone has to ready up"), "the host waits for ready (%s)" % H.start_block())
 	G.set_ready(true)
 	check(await _wait(func(): return H.start_block() == "", 5, [H, G]), "ready: the host can start")
@@ -166,6 +168,18 @@ func _run() -> void:
 	G.send_upgrade("d")
 	check(await _wait(func(): return hp.up.d == 1 and hp.sal == 80, 3, [H, G]), "the guest buys DAMAGE on the host (sal %d)" % hp.sal)
 	check(await _wait(func(): return gp.up.d == 1 and gp.sal == 80, 3, [H, G]), "and sees it (upS %d, sal %d)" % [gp.up.d, gp.sal])
+	# the next match straight after: a Quarry whose ground gives way, and a packet from the last match turning up late
+	var o: Dictionary = H.start_opt("")
+	o.map = "quarry"
+	var was: int = H._snap_n
+	H.sim.new_game(103, "normal", {}, o)
+	H.host_started()
+	check(await _wait(func(): return G.in_game and G.sim.map_id == "quarry", 5, [H, G]), "the next match starts on the guest")
+	G._guest_data({"t": "s", "n": was, "ph": "over"})
+	check(G.sim.game.phase != "over", "a late packet from the last match doesn't end it")
+	for n in 3:
+		H.sim.make_pit(H.sim.terr.find(PalMaps.T_CRACK))
+	check(await _wait(func(): return G.sim.terr == H.sim.terr and G.sim.terr_log == H.sim.terr_log, 5, [H, G]), "the ground falls in at the same places (%d pits)" % G.sim.terr.count(PalMaps.T_PIT))
 	# leaving
 	G.leave()
 	check(await _wait(func(): return not H.sim.players.has("g1"), 5, [H, G]), "the host sees the guest leave")
