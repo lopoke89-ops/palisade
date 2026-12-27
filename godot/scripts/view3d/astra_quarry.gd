@@ -21,9 +21,9 @@ func reuse_props(sim: Sim) -> bool:
 	props = null
 	return false
 
-func setup(sim: Sim, file: String = FILE) -> bool:
+func setup(sim: Sim, file: String = FILE, winter_chapter := false) -> bool:
 	pieces.clear()
-	if sim.map_id != "quarry" or sim.campaign() or sim.pvp() != "" or sim.N not in [16, 24]:
+	if sim.map_id != "quarry" or (sim.campaign() and not winter_chapter) or sim.pvp() != "" or sim.N not in [16, 24]:
 		return false
 	if not ResourceLoader.exists(file):
 		return false

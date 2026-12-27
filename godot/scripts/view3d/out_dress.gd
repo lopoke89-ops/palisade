@@ -156,6 +156,9 @@ func build(g: V3Mesh) -> void:
 			if not F.is_empty():
 				if upgraded:
 					S.quarry.place(g,F,"hoist_tower",0.04,0.12,1.92,0.86,2.08)
+					if S.winter != null:
+						S.winter.piece(g,"snowdrift",_p(F,0.36,0.49,0),Vector3(0.6,0.2,0.69))
+						g.disc(_p(F,1,0.54,0).x,_p(F,1,0.54,0).z,0.47,0.4,0.007,Color("#99633f"),10)
 				else:
 					_headframe(g, F)
 			F = _want(g, "site hut and warning board", 0, 3, cx + 5.0, 2)
@@ -313,6 +316,8 @@ func _cart(g: V3Mesh, F: Array) -> void:
 
 ## a flood gauge: a tall post banded light and dark, a red mark where the last flood came to
 func _gauge(g: V3Mesh, F: Array, u: float) -> void:
+	if S.winter != null:
+		_box(g,F,u-0.08,u+0.08,0.33,0.47,1.08,1.12,Color("#cadce4"))
 	for i in 8:
 		_box(g, F, u - 0.04, u + 0.04, 0.36, 0.44, i * 0.13, (i + 1) * 0.13, Color("#d8d2bc") if i % 2 == 0 else Color("#2a2c2e"))
 	_box(g, F, u - 0.06, u + 0.06, 0.34, 0.46, 0.62, 0.65, Color("#b8402e"))
@@ -381,6 +386,9 @@ func _planks(g: V3Mesh, F: Array) -> void:
 
 ## the pit's headframe: four legs to a crown, braces, the sheave and its cable
 func _headframe(g: V3Mesh, F: Array) -> void:
+	if S.winter != null:
+		g.disc(_p(F,1,0.54,0).x,_p(F,1,0.54,0).z,0.39,0.36,0.008,Color("#886047"),9)
+		S.winter.piece(g,"snowdrift",_p(F,0.46,0.57,0),Vector3(0.64,0.24,0.66))
 	var st := Color("#4a453e")
 	var top := 1.7
 	for q in [[0.3, 0.2], [1.7, 0.2], [0.3, 0.9], [1.7, 0.9]]:
@@ -426,6 +434,9 @@ func _ore(g: V3Mesh, F: Array) -> void:
 
 ## an expedition tent: two slopes to a ridge, a dark mouth toward the yard, guy ropes to pegs, snow on the ridge
 func _tent(g: V3Mesh, F: Array) -> void:
+	if S.winter != null:
+		S.winter.piece(g,"ridge_shelter",_p(F,1.0,0.53,0),Vector3(1.74,0.91,0.81),0.0 if F[1].x>0 else PI*0.5)
+		return
 	var col := Color("#c8683a")
 	var a0 := _p(F, 0.3, 0.25, 0)
 	var a1 := _p(F, 1.7, 0.25, 0)

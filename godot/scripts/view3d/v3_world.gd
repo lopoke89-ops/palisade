@@ -20,6 +20,10 @@ var timber_active := false
 var river_art := false
 const QuarryKit := preload("res://scripts/view3d/astra_quarry.gd")
 var quarry: QuarryKit
+const WinterKit := preload("res://scripts/view3d/astra_winter.gd")
+var winter: WinterKit
+const StreetKit := preload("res://scripts/view3d/astra_city.gd")
+var street: StreetKit
 var ground: V3Mesh   # the quarry's ground as last built, and where each tile's vertices start in it (_patch_ground)
 var ground_cuts := PackedInt32Array()
 var ground_terr: Array = []
@@ -173,8 +177,8 @@ func c(h: String) -> Color:
 # ---------------------------------------------------------------- the frame
 
 ## Keep the original presentation as a complete fallback in stripped builds.
-func _river_ready() -> bool:
-	if sim.map_id != "river" or sim.campaign() or sim.pvp() != "" or sim.N not in [16, 24] or block_atlas == null:
+func _river_ready(winter_chapter := false) -> bool:
+	if sim.map_id != "river" or (sim.campaign() and not winter_chapter) or sim.pvp() != "" or sim.N not in [16, 24] or block_atlas == null:
 		return false
 	for file in AstraGround.MAPS.values() + AstraTrees.FILES + AstraTimber.FILES + ["forts.glb", "blocks.png"]:
 		if not ResourceLoader.exists(AstraGround.DIR.path_join(file)):
@@ -189,11 +193,21 @@ func frame(dt: float) -> void:
 	var mk := "%s|%d|%d|%d|%d" % [sim.map_id, sim.N, m.game_n, 1 if sim.casino() else 0, int(sim.game.us.level) if sim.understrip() else -1]
 	if mk != map_key or dirty:
 		forts = null
-		river_art = _river_ready()
 		quarry = null
+		winter = null
+		street = null
+		if sim.map_id == "city":
+			var city_art := StreetKit.new()
+			if city_art.setup(sim):
+				street = city_art
+		if sim.is_frost() or sim.campaign():
+			var season := WinterKit.new()
+			if season.setup(sim):
+				winter = season
+		river_art = _river_ready(winter != null)
 		if sim.map_id == "quarry":
 			var kit := QuarryKit.new()
-			if kit.setup(sim):
+			if kit.setup(sim,QuarryKit.FILE,winter != null):
 				quarry = kit
 		if river_art and mk != map_key:
 			flood_lv = 1.0 if sim.flood_on else 0.0
@@ -242,6 +256,10 @@ func frame(dt: float) -> void:
 	mat_flood.set_shader_parameter("alpha", flood_lv * 0.7)
 	mat_flood.set_shader_parameter("t", t)
 	mat_water.set_shader_parameter("t", t)
+	if winter != null:
+		winter.outside.set_shader_parameter("snow_time", t)
+		winter.soil.set_shader_parameter("grid", 0.22 if m.settings.data.get("build",true) else 0.07)
+		winter.soil.set_shader_parameter("storm", sim.campaign() and sim.game.wave >= 13)
 	if quarry != null and quarry.soil != null:
 		quarry.soil.set_shader_parameter("clock_s", t)
 		quarry.soil.set_shader_parameter("grid", 0.22 if m.settings.data.get("build",true) else 0.08)
@@ -427,6 +445,8 @@ func _build_terrain() -> void:
 				col = CasinoView.ground_col(m, i, j, h)
 			elif city:
 				col = CityView.ground_col(m, i, j, h)
+				if street != null:
+					street.paving(g,sim,i,j,tt)
 			else:
 				col = m._ground_col(i, j, h)
 			if tt == PalMaps.T_PIT:
@@ -462,6 +482,10 @@ func _build_terrain() -> void:
 	ground_cuts.append(g.size())
 	if quarry != null and quarry.soil != null:
 		soil = quarry.soil
+	if winter != null and sim.map_id != "yard":
+		soil = winter.soil
+	if street != null:
+		soil = street.soil
 	var gmi := mesh_node(terr_root, am, soil if soil != null else mat_ground)
 	ground_mi = gmi
 	gmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if frost else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -531,6 +555,11 @@ func _bank_gravel(pr: V3Mesh, i: int, j: int) -> void:
 
 
 func _bridge(pr: V3Mesh, i: int, j: int) -> void:
+	if winter != null:
+		_river_deck(pr, i, j)
+		for z in [0.08,0.92]:
+			pr.bar(Vector3(i+0.04,0.136,j+z),Vector3(i+0.96,0.136,j+z),0.017,c("#b1d3df"))
+		return
 	if river_art:
 		_river_deck(pr, i, j)
 		return
@@ -551,6 +580,8 @@ func _river_deck(pr: V3Mesh, i: int, j: int) -> void:
 		var x := i + n / 6.0
 		var h := Pal.hash2(i * 6 + n, j)
 		var plank := c("#956039").lerp(c("#cf9661"), h)
+		if winter != null:
+			plank = plank.lerp(c("#37434b"),0.62 if n==0 or n==5 else 0.28)
 		var y := 0.018 + h * 0.004
 		pr.box(x+0.006, j+0.08, x+0.16, j+0.92, 0.0, y, plank, end, end)
 		for z in [j+0.16, j+0.84]:
@@ -615,6 +646,10 @@ func _terr_item(pr: V3Mesh, i: int, j: int, tt: int) -> void:
 	if tt == PalMaps.T_ROCK:
 		var hr := Pal.hash2(i + 3, j + 17)
 		var h0 := b + V3.WALL_H * (0.75 + hr * 0.3)
+		if winter != null and sim.is_frost():
+			var cap := h0-b+V3.WALL_H*(0.25+hr*0.2)
+			winter.piece(pr,"snow_shelf",Vector3(i+0.49,b,j+0.5),Vector3(0.82,cap,0.76))
+			return
 		if quarry != null:
 			var height := h0 - b + V3.WALL_H * (0.25 + hr * 0.2)
 			quarry.stamp(pr, 1 if hr > 0.45 else 2, Vector3(i+0.08,b,j+0.12), Vector3(0.82,height,0.76))
@@ -649,12 +684,16 @@ func _frost_tile(g: V3Mesh, pr: V3Mesh, i: int, j: int) -> void:
 	var yn := (z + (1 if r else 0)) * T
 	var ys := z * T
 	var top := c("#acc9d8") if r else (c("#dceaf0") if h > 0.55 else c("#c8dee8"))
+	if winter != null and r:
+		top = c("#75a6be")
 	g.quad(Vector3(i, yn, j), Vector3(i, ys, j + 1), Vector3(i + 1, ys, j + 1), Vector3(i + 1, yn, j), top)
 	var lowS: int = (sim.heights[k + N] + (1 if sim.connectors[k + N] != 0 else 0)) if j + 1 < N else 0
 	var lowE: int = sim.heights[k + 1] if i + 1 < N else 0
 	var lowW: int = sim.heights[k - 1] if i > 0 else 0
 	var lowN: int = sim.heights[k - N] if j > 0 else 0
 	if z > lowS:
+		if winter != null:
+			winter.snowline(pr,i,j,ys,lowS*T)
 		g.quad(Vector3(i, lowS * T, j + 1), Vector3(i + 1, lowS * T, j + 1), Vector3(i + 1, ys, j + 1), Vector3(i, ys, j + 1), c("#435b6a"))
 		_bar_edge(pr, Vector3(i, ys + 0.008, j + 1), Vector3(i + 1, ys + 0.008, j + 1), c("#dcebf1"))
 		pr.bar(Vector3(i + 0.2, ys, j + 1.004), Vector3(i + 0.35, lowS * T, j + 1.004), 0.006, c("#719aaa"))
@@ -927,6 +966,13 @@ func _node(g: V3Mesh, n: Dictionary, layers: int) -> void:
 	var hz := sim.height_at(i + 0.5, j + 0.5) * V3.TER
 	var WH := V3.WALL_H
 	var P := V3.PXV
+	if winter != null and sim.is_frost():
+		if n.type == 0 and layers > 0:
+			winter.piece(g,"sleeper_stack",Vector3(i+0.5,hz,j+0.5),Vector3(0.64,layers*5*P,0.56))
+			return
+		if n.type == 2:
+			winter.piece(g,"pipe_stock",Vector3(i+0.51,hz,j+0.5),Vector3(0.78,WH*0.8,0.8))
+			return
 	if n.type == 0:
 		if layers > 0 and quarry != null and quarry.soil != null:
 			var f := [Vector3(i,hz,j+1), Vector3.RIGHT, Vector3.FORWARD]

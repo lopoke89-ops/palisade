@@ -138,6 +138,9 @@ func _outside() -> void:
 			elif not Q and d == 1 and h > 0.7:
 				g.disc(i + 0.5, j + 0.5, 7 * V3.PXH, 5 * V3.PXH, 0.003, col.lerp(Color8(84, 104, 64), 0.35), 9)
 	var soil := AstraGround.for_sim(sim, true, V3World.SUN_K, 0.2, W.river_art)
+	if W.winter != null:
+		soil = W.winter.outside
+		W.winter.landscape(g,sim,V3.TER)
 	if W.quarry != null and W.quarry.soil != null:
 		soil = W.quarry.soil
 		W.quarry.ash(g,N)
@@ -199,6 +202,15 @@ func _tree(g: V3Mesh, t: Dictionary) -> void:
 	var x: float = t.x
 	var z: float = t.y
 	var lift := oh(floori(x), floori(z))
+	if W.winter != null:
+		if t.kind == 0 and (sim.is_frost() or t.v > 0.48):
+			var width: float = 38*V3.PXH*(0.9+t.v*0.3)
+			W.winter.piece(g,"snow_fir",Vector3(x,lift,z),Vector3(width,(9+t.h*0.84)*V3.PXV,width),t.v*TAU)
+			return
+		if t.kind == 4 or t.kind == 2:
+			W.winter.piece(g,"snowdrift",Vector3(x,lift,z),Vector3(0.69,0.17+t.v*0.12,0.57),t.v*3.0)
+			if t.kind == 2:
+				return
 	var P := V3.PXV
 	var H := V3.PXH
 	var start := g.size()
@@ -257,6 +269,8 @@ func _edge(g: V3Mesh, side: String, s: int) -> void:
 			return
 		var col := c("#4a453e") if side == "n" or side == "s" else c("#3c3833")
 		var th := 0.12
+		if W.winter != null:
+			g.bar(Vector3(A[0],h+0.005,A[1]),Vector3(B[0],h+0.005,B[1]),0.044,c("#adc9d4"))
 		if side == "n" or side == "s":
 			var z0: float = A[1] - (th if side == "n" else 0.0)
 			g.box(A[0], z0, B[0], z0 + th, 0, h, col.lightened(0.08), col, col.darkened(0.15))
@@ -274,6 +288,11 @@ func _edge(g: V3Mesh, side: String, s: int) -> void:
 		g.box(p[0] - pw, p[1] - pw, p[0] + pw, p[1] + pw, q[1], q[1] + WH * 0.85, post.lightened(0.1), post, post.darkened(0.2))
 	for hh in [WH * 0.32, WH * 0.62]:
 		g.bar(Vector3(A[0], ya + hh, A[1]), Vector3(B[0], yb + hh, B[1]), 1.1 * V3.PXH, rail)
+	if W.winter != null:
+		g.bar(Vector3(A[0],ya+WH*0.62+0.032,A[1]),Vector3(B[0],yb+WH*0.62+0.032,B[1]),0.022,c("#d1e5e9"))
+		if s%3==1 and (side=="w" or side=="n") and not Scenery.out_water(sim,out[0],out[1]):
+			var foot := Vector3(out[0]+0.5,oh(out[0],out[1]),out[1]+0.5)
+			W.winter.piece(g,"snowdrift",foot,Vector3(0.82,0.23,0.79))
 
 
 ## Frostpeak's expedition caches, the summit beacon, the stair handrails and the route flags
@@ -284,9 +303,14 @@ func _frost_props(g: V3Mesh) -> void:
 		var x: float = q[0]
 		var y: float = q[1]
 		var b0 := oh(floori(x), floori(y))
+		if W.winter != null:
+			W.winter.piece(g,"rope_locker",Vector3(x,b0,y),Vector3(0.64,WH*0.34,0.54))
+			continue
 		g.box(x - 0.32, y - 0.32, x + 0.32, y + 0.32, b0, b0 + WH * 0.3, c("#456571"), c("#203e4c"), c("#304f5a"))
 		g.box(x - 0.26, y - 0.06, x + 0.26, y + 0.06, b0 + WH * 0.3, b0 + WH * 0.3 + 0.02, c("#dfedf0"), c("#dfedf0"), c("#c8d8dc"))
 	var b := Vector3(sim.core.i + 2.1, sim.height_at(sim.core.i + 2.1, 0.8) * V3.TER, 0.8)
+	if W.winter != null:
+		W.winter.piece(g,"summit_lantern",b,Vector3(0.33,WH*1.59,0.33))
 	g.bar(b, b + Vector3(0, WH * 1.5, 0), 0.03, c("#405969"))
 	var lit := c("#ffd882")
 	lit.a = 0.2
@@ -309,6 +333,8 @@ func _frost_props(g: V3Mesh) -> void:
 				var P: Array = [0.0, 0.5, 1.0].map(func(f): return Vector3(x, (z + 1 - f) * T, j + f))
 				for p in P:
 					g.bar(p, p + Vector3(0, R, 0), 0.012, c("#33505f"))
+					if W.winter != null:
+						g.bar(p+Vector3.UP*(R-0.065),p+Vector3.UP*(R+0.012),0.023,c("#ed802c"))
 				for n in 2:
 					g.bar(P[n] + Vector3(0, R, 0), P[n + 1] + Vector3(0, R, 0), 0.014, c("#486a7c"))
 			i += 1
@@ -348,6 +374,8 @@ func _city() -> void:
 	lamps.anchor = Vector2(-9999, -9999)
 	if Quality3D.life > 0:
 		dress = CityDress.new(self)
+		if W.street != null:
+			W.street.reserve(dress)
 	for cj in range(0, N, 8):
 		for ci in range(0, N, 8):
 			var g := V3Mesh.new()
@@ -383,7 +411,12 @@ func _building(g: V3Mesh, i: int, j: int) -> void:
 	var H := V3.WALL_H * (0.85 + hb * 0.225)
 	var Wc: Array = CityView.WALL[pal]
 	g.anchor = Vector2(i + 0.5, j + 0.5)
-	g.box(i, j, i + 1, j + 1, 0, H, c(Wc[0]), c(Wc[1]), c(Wc[2]))
+	if W.street != null:
+		var masonry := Color.html(["414955","58504a","3d4950"][pal])
+		g.box(i,j,i+1,j+1,0,H,masonry,masonry.darkened(.19),masonry.darkened(.35))
+		W.street.facade(g,sim,i,j,H)
+	else:
+		g.box(i, j, i + 1, j + 1, 0, H, c(Wc[0]), c(Wc[1]), c(Wc[2]))
 	if sim.t_at(i, j + 1) != PalMaps.T_BLDG:
 		for r in 2:
 			for q in 2:
