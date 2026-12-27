@@ -220,7 +220,7 @@ async function friendsPoll(){
  FR.loaded=true;
  if(r.ok&&r.j){FR.ok=true;FR.friends=r.j.friends||[];FR.incoming=r.j.incoming||[];FR.outgoing=r.j.outgoing||[];FR.notes=r.j.notes||[];FR.invites=r.j.invites||[];FR.unseen=r.j.unseen|0;
   const ids=FR.friends.map(f=>f.id).filter(id=>!SOCIAL.ids.includes(id));
-  if(ids.length){const q=await sbFetch('/rest/v1/lobbies?select=host_id,code,players,in_game&host_id=in.('+ids.join(',')+')&proto=eq.'+PROTO+'&limit=60');if(owner!==myUid()||seq!==FR.seq)return;FR.rooms=q.ok&&Array.isArray(q.j)?q.j:[];if(q.ok)SOCIAL.roomsOK=true}else FR.rooms=[];
+  if(ids.length){const q=await sbFetch('/rest/v1/lobbies?select=host_id,code,players,in_game&host_id=in.('+ids.join(',')+')&proto=in.('+PROTO+','+PROTO_OLD+')&limit=60');if(owner!==myUid()||seq!==FR.seq)return;FR.rooms=q.ok&&Array.isArray(q.j)?q.j:[];if(q.ok)SOCIAL.roomsOK=true}else FR.rooms=[];
   if(dropOpen()&&FR.tab!=='friends'&&FR.unseen)markSeen()}
  else FR.ok=false;
  renderFriendBadge();if(dropOpen())renderSocial();
@@ -267,7 +267,7 @@ async function refreshSocial(){
   if(!user.ok||user.j?.id!==owner){SOCIAL.status='Could not refresh your players. Try again.';SOCIAL.rooms=[];SOCIAL.roomsOK=false;return}
   acct.s.user=user.j;setSession(acct.s);SOCIAL.ids=savedPlayerIds(user.j).filter(id=>id!==owner);
   if(!SOCIAL.ids.length){SOCIAL.profiles=[];SOCIAL.rooms=[];SOCIAL.roomsOK=true;return}
-  const ids=SOCIAL.ids.join(','),[profiles,rooms]=await Promise.all([sbFetch('/rest/v1/profiles?select=id,username,cos&id=in.('+ids+')&banned=eq.false&limit=50'),sbFetch('/rest/v1/lobbies?select=host_id,code,players,in_game&host_id=in.('+ids+')&proto=eq.'+PROTO+'&limit=50')]);if(!current())return;
+  const ids=SOCIAL.ids.join(','),[profiles,rooms]=await Promise.all([sbFetch('/rest/v1/profiles?select=id,username,cos&id=in.('+ids+')&banned=eq.false&limit=50'),sbFetch('/rest/v1/lobbies?select=host_id,code,players,in_game&host_id=in.('+ids+')&proto=in.('+PROTO+','+PROTO_OLD+')&limit=50')]);if(!current())return;
   SOCIAL.roomsOK=rooms.ok&&Array.isArray(rooms.j);SOCIAL.rooms=SOCIAL.roomsOK?rooms.j:[];
   if(profiles.ok&&Array.isArray(profiles.j)){SOCIAL.profiles=profiles.j.filter(p=>SOCIAL.ids.includes(p.id));SOCIAL.status=''}else SOCIAL.status='Could not load player profiles. Try Refresh.';
  }finally{if(owner===myUid()&&seq===SOCIAL.seq){SOCIAL.loading=false;renderSocial()}}

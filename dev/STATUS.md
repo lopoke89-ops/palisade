@@ -1,5 +1,23 @@
 # PALISADE project status
 
+## v0.12.7: web and desktop players in one room, both ways (December 27, 2026)
+
+Protocol stays `yard-31`, no server change. The desktop half is on `codex/graphics-overhaul`.
+
+- **Desktop players can join web rooms again.** They could host for web players but not join them: Chrome now opens a connection with
+  a first packet too big for the desktop game's library to read, so every join timed out. The desktop game now opens the connection
+  itself. For desktop builds already handed out, the web host asks them to (`easeOldDesktop` in `21-online.js`).
+- **They can find each other.** Open Games, friends' rooms and invites matched on the exact version, and the desktop game listed itself
+  as `yard-30`. It's `yard-31` now, and both lists also show rooms on older desktop builds.
+- **WEB or DESKTOP for every player.** The crew list says `WEB HOST`, `DESKTOP HOST`, `WEB` or `DESKTOP`, in the lobby and in the pause
+  menu, which guests can now see too. An Open Games row is named `Name · WEB` or `Name · DESKTOP`. A copy too old to say shows nothing.
+- **Fixed: a match started right after another could freeze for guests** on the last match's ending, when a late packet arrived. Packet
+  numbers now count on from match to match (`n` in the start message).
+- **On the desktop side:** THE UNDERSTRIP with web hosts, Quarry ground falling in at the right places, hit and kill marks and falling
+  raiders for web guests, and a guest's own evacuation deciding their campaign result.
+- **Checks:** `godot/tests/cross_matrix.js` (desktop branch) puts one game of each kind in a room and compares them in every mode and
+  map, both ways round. `room_controls.js` covers the labels and back to back matches.
+
 ## v0.12.6: real sounds, hits you can feel, raiders that move like people (December 27, 2026)
 
 One update. It was built on a branch as three (v0.12.6 to v0.12.8); nothing between v0.12.5 and this was ever live. Protocol stays

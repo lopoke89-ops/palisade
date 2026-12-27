@@ -6,7 +6,7 @@
 // and 'st' (never resent: game state out, 15 times a second).
 // yard-31 (THE UNDERSTRIP) only adds fields older copies ignore, so a yard-30 copy (an old tab, the desktop game) still plays
 // every other mode with a yard-31 host. Guests say both (v for older hosts, v2 for new ones); the casino relay is told yard-30.
-const PROTO='yard-31',PROTO_OLD='yard-30',ROOM_PREFIX='palisade-yard-27-';   // v0.10.3 yard-29: casino seat codes for craps, baccarat and the machines   // v0.9.7.1: ready states (lobby and the push), round pay
+const PROTO='yard-31',PROTO_OLD='yard-30',ROOM_PREFIX='palisade-yard-27-',PLAT='web';   // v0.10.3 yard-29: casino seat codes for craps, baccarat and the machines   // v0.9.7.1: ready states (lobby and the push), round pay
 // v0.9.7 was yard-26:   // v0.9.7: City Black Out (POI summary, near-only raiders on the city, the Supreme Destroyer's states 40-47, gas and mines)
 const ROOM_SESSION=(()=>{let id='';try{id=sessionStorage.getItem('palisade.roomSession')||''}catch(e){}
   if(!/^[0-9a-f]{24}$/.test(id)){id=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');try{sessionStorage.setItem('palisade.roomSession',id)}catch(e){}}
@@ -87,7 +87,7 @@ async function netHost(){
   const ice=await getIce();
   if(NET.mode!=='opening')return;   // they backed out while the relay logins loaded
   const code=genCode(),peer=new Peer(ROOM_PREFIX+code,peerOpts(ice));NET.peer=peer;NET.mode='opening';
-  peer.on('open',()=>{NET.incarnation=crypto.randomUUID();NET.mode='host';NET.code=code;NET.roomLocked=false;NET.banned=new Set();myId='host';NET.roster=[{id:'host',name:myName(),cls:pick.cls,cos:cosStr(myCos()),team:'a',sk:mySkills()}];mStatus('');lobbyStartPublishing();if(NET.autoCasino){NET.autoCasino=false;startOnline();return}showLobby()});   // v0.10.0: ENTER THE CASINO skips the lobby
+  peer.on('open',()=>{NET.incarnation=crypto.randomUUID();NET.mode='host';NET.code=code;NET.roomLocked=false;NET.banned=new Set();myId='host';NET.roster=[{id:'host',name:myName(),cls:pick.cls,cos:cosStr(myCos()),team:'a',sk:mySkills(),plat:PLAT}];mStatus('');lobbyStartPublishing();if(NET.autoCasino){NET.autoCasino=false;startOnline();return}showLobby()});   // v0.10.0: ENTER THE CASINO skips the lobby
   peer.on('connection',hostConn);
   peer.on('error',err=>{
     if(err.type==='unavailable-id'&&NET.mode==='opening'){try{peer.destroy()}catch(e){}netHost();return}
@@ -96,7 +96,17 @@ async function netHost(){
     netFail(err)});
   peer.on('disconnected',()=>{if(NET.mode==='host')setTimeout(()=>{try{peer.reconnect()}catch(e){}},1500)});
 }
+// v0.12.7: desktop builds up to v0.12.5 can't read the big first packet a newer Chrome opens a connection with, so they never
+// got in. Answering them "passive" has them open it instead. Newer desktop builds ask for that themselves
+function easeOldDesktop(conn){
+  const o=conn.options,sdp=String(o&&o._payload&&o._payload.sdp&&o._payload.sdp.sdp||'');
+  if(/^o=rtc /m.test(sdp)&&/a=setup:actpass/.test(sdp))o.sdpTransform=s=>s.replace(/a=setup:active/g,'a=setup:passive');
+}
+// v0.12.7: which build a player is on, as their copy says it: WEB, DESKTOP, or nothing from a copy too old to say
+const platOf=d=>d.plat==='web'||d.plat==='desktop'?d.plat:'';
+const platText=r=>{const t=[platOf(r).toUpperCase(),r.id==='host'?'HOST':''].filter(Boolean).join(' ');return t?' · '+t:''};
 function hostConn(conn){
+  easeOldDesktop(conn);
   let c=NET.conns.get(conn.peer);if(!c){c={r:null,u:null,pid:null,heard:performance.now()};NET.conns.set(conn.peer,c)}
   c[conn.label==='u'?'u':'r']=conn;
   if(conn.label!=='u')conn.on('open',()=>{c.st=openStateCh(conn)});
@@ -117,14 +127,14 @@ function checkSkills(c,claimed){
   rpc('skills_of',{p_uid:c.uid}).then(r=>{if(!r.ok||!r.j||typeof r.j!=='object')return;const t={};
     for(const S of SKILLS)t[S.id]=Math.min(want[S.id]|0,r.j[S.id]|0);put(skillStr(parseSkills(skillStr(t)),want.molOff))}).catch(()=>{});
 }
-const startMsg=()=>({t:'start',room:casino()?casRoom():undefined,us:game.us?[game.us.seed,game.us.level,game.us.lives]:undefined,roster:rosterNow(),diff:pick.diff,mode:game.mode,pvp:game.pvp,map:game.map,size:game.size,oct:game.oct?1:0,gid:game.gid,mods:game.mods,job:game.job,shots:bullets.filter(b=>!b.dead).map(bulletEvent)});
+const startMsg=()=>({t:'start',room:casino()?casRoom():undefined,us:game.us?[game.us.seed,game.us.level,game.us.lives]:undefined,roster:rosterNow(),diff:pick.diff,mode:game.mode,pvp:game.pvp,map:game.map,size:game.size,oct:game.oct?1:0,gid:game.gid,mods:game.mods,job:game.job,shots:bullets.filter(b=>!b.dead).map(bulletEvent),n:NET.snapN});   // n (v0.12.7): state packets up to here belong to the match before
 const lighterSide=list=>{let a=0,b=0;for(const r of list)if(r.team==='b')b++;else a++;return a<=b?'a':'b'};
 function hostData(peerId,d){
   const c=NET.conns.get(peerId);if(!c||c.kicked||!d||typeof d!=='object'||Array.isArray(d)||typeof d.t!=='string')return;c.heard=performance.now();
   if(d.t==='hello'){
     if(c.pid||!c.r||!c.r.open)return;
     const ver=typeof d.v2==='string'?d.v2:d.v;c.v=ver;
-    if(ver!==PROTO&&!(ver===PROTO_OLD&&pick.mode!=='understrip')){c.r.send({t:'kick',why:'Your copy of PALISADE is a different version from the host’s. Both of you reload the page.'});return}
+    if(ver!==PROTO&&!(ver===PROTO_OLD&&pick.mode!=='understrip')){c.r.send({t:'kick',why:'Your copy of PALISADE is a different version from the host’s. Both of you reload or update.'});return}
     if(d.invitationSession&&d.invitationSession!==NET.incarnation){c.r.send({t:'kick',why:'That invitation belongs to an earlier room. Ask for a new invite.'});return}
     if(!/^[0-9a-f]{24}$/.test(d.session||''))return;
     if(NET.banned.has(d.session)){c.r.send({t:'kick',why:'The host removed you from the game.'});return}
@@ -134,7 +144,7 @@ function hostData(peerId,d){
     if(NET.roster.length>=6){c.r.send({t:'kick',why:'That game is full (6 players).'});return}
     c.pid='g'+(NET.nextG++);c.session=d.session;c.name=String(d.name||'Player').slice(0,12);c.cls=CLASSES[d.cls]?d.cls:'soldier';c.cos=cosStr(parseCos(d.cos));c.uid=validPlayerId(d.uid)?d.uid:'';
     const team=NET.inGame&&game.pvp==='base'?lighterSide([...players.values()]):lighterSide(NET.roster);
-    NET.roster.push({id:c.pid,name:c.name,cls:c.cls,cos:c.cos,team,sk:''});checkSkills(c,d.sk);
+    NET.roster.push({id:c.pid,name:c.name,cls:c.cls,cos:c.cos,team,sk:'',plat:platOf(d)});checkSkills(c,d.sk);
     c.r.send({t:'welcome',id:c.pid});
     if(NET.inGame){   // dropping into a game already running
       const p=makePlayer(c.pid,c.name,game.job||c.cls,players.size,c.cos,game.pvp==='base'?team:'',c.sk);kitUp(p);[p.x,p.y]=respawnAt(p);if(game.pvp)p.prot=PVP.prot;if(game.pvp==='base')p.sal=PVP.startSal;if(game.pvp==='ffa')p.mats=[0,0,0];const back=restoreLeaver(c,p);players.set(c.pid,p);
@@ -196,7 +206,6 @@ function hostDrop(peerId){
   if(!c.pid)return;
   NET.roster=NET.roster.filter(r=>r.id!==c.pid);
   if(NET.inGame&&players.has(c.pid)){const p=players.get(c.pid);stashLeaver(c,p);players.delete(c.pid);toastAll(`${c.name.toUpperCase()} LEFT`,'')}
-  if(NET.inGame&&!$('pause').hidden)renderPauseCrew();
   broadcastLobby();
 }
 // v0.9.3.6: a player who drops (lost signal, reload, crash) and comes back to the same game keeps their armory,
@@ -237,11 +246,11 @@ function broadcastLobby(){
   if(NET.mode==='host'&&!NET.inGame){const sig=lobbySig();if(NET.readySig!==undefined&&NET.readySig!==sig)for(const r of NET.roster)r.ready=false;NET.readySig=sig}
   const msg={t:'lobby',roster:NET.roster,code:NET.code,diff:pick.diff,mode:pick.mode,pvp:pick.pvp,map:pick.map,size:pick.size,playing:NET.inGame,mods:roomMods(),job:pick.job,locked:NET.roomLocked};
   if(rlyActive())rlySend({type:'room',locked:NET.roomLocked});
-  NET.sendAll(msg);if(!NET.inGame)renderLobby();
+  NET.sendAll(msg);if(!NET.inGame)renderLobby();else if(!$('pause').hidden)renderPauseCrew();
   if(NET.mode==='host'&&pubTimer)lobbyPublish();
 }
 function lobbyBlock(){
-  if(pick.mode==='understrip'&&pick.pvp==='coop'&&[...NET.conns.values()].some(c=>c.pid&&c.v===PROTO_OLD))return'Someone in the room has an older copy (or the desktop game), which can\'t play THE UNDERSTRIP. They need to reload.';
+  if(pick.mode==='understrip'&&pick.pvp==='coop'&&[...NET.conns.values()].some(c=>c.pid&&c.v===PROTO_OLD))return'Someone in the room has an older copy, which can\'t play THE UNDERSTRIP. They need to reload or update.';
   if(pick.pvp==='coop')return'';
   if(NET.roster.length<2)return'PvP needs at least two players. Share the code.';
   if(pick.pvp==='base'&&(NET.roster.every(r=>r.team!=='b')||NET.roster.every(r=>r.team==='b')))return'Both sides need at least one player. Someone tap SWITCH SIDES.';
@@ -252,7 +261,7 @@ function startOnline(){
   const why=lobbyBlock();if(why){$('lNote').textContent=why;return}
   if(!lobbyAllReady()){const n=lobbyGuests().filter(r=>!r.ready).length;$('lNote').textContent=`Everyone has to ready up first: ${n} player${n>1?'s':''} not ready yet.`;return}   // v0.9.7.1
   for(const r of NET.roster)r.ready=false;   // next time back in the lobby, everyone readies again
-  demo=false;pick.oct=isOctober();newGame(NET.roster.map(r=>({...r})),pick.pvp,{mods:roomMods(),job:pick.job});NET.inGame=true;NET.snapN=0;
+  demo=false;pick.oct=isOctober();newGame(NET.roster.map(r=>({...r})),pick.pvp,{mods:roomMods(),job:pick.job});NET.inGame=true;   // snapN keeps counting from match to match: see n in startMsg
   const now=performance.now();for(const c of NET.conns.values())c.heard=now;   // the lobby wait is not silence
   NET.sendAll(startMsg());NET.wlSent=null;NET.piSent=null;NET.psLast=null;modsToast();
   enterGame();broadcastLobby();
@@ -399,7 +408,7 @@ async function netJoin(code,invitationSession=''){
   peer.on('open',()=>{
     const tgt=ROOM_PREFIX+code,r=peer.connect(tgt,{label:'r',reliable:true,serialization:'json'}),uu=peer.connect(tgt,{label:'u',reliable:false,serialization:'json'});
     NET.host={r,u:uu};
-    r.on('open',()=>{clearTimeout(to);NET.lastHeard=performance.now();const st=openStateCh(r);if(st){NET.host.st=st;st.onmessage=ev=>{try{guestData(JSON.parse(ev.data))}catch(e){}}}r.send({t:'hello',name:myName(),cls:pick.cls,cos:cosStr(myCos()),v:PROTO_OLD,v2:PROTO,sk:mySkills(),uid:locker.cloud?myUid():'',session:ROOM_SESSION,invitationSession})});
+    r.on('open',()=>{clearTimeout(to);NET.lastHeard=performance.now();const st=openStateCh(r);if(st){NET.host.st=st;st.onmessage=ev=>{try{guestData(JSON.parse(ev.data))}catch(e){}}}r.send({t:'hello',name:myName(),cls:pick.cls,cos:cosStr(myCos()),v:PROTO_OLD,v2:PROTO,plat:PLAT,sk:mySkills(),uid:locker.cloud?myUid():'',session:ROOM_SESSION,invitationSession})});
     for(const c of[r,uu]){c.on('data',guestData);c.on('error',()=>{})}
     r.on('close',()=>{if(NET.mode==='guest')netLeave('The host closed the game.')});
   });
@@ -412,7 +421,7 @@ function guestData(d){
     case'lobby':NET.roster=d.roster;NET.code=d.code;NET.roomLocked=!!d.locked;pick.diff=d.diff;if(d.mode)pick.mode=d.mode;pick.pvp=d.pvp||'coop';NET.hostMods=cleanMods(d.mods,pick.pvp==='base'||pick.pvp==='ffa'?pick.pvp:d.mode==='blitz'?'blitz':'');pick.job=CLASSES[d.job]?d.job:pick.job;if(d.map)pick.map=MAP_IDS.includes(d.map)?d.map:'yard';if(d.size)pick.size=d.size==='xl'?'xl':'std';if(!NET.inGame)renderLobby();break;
     case'start':pick.diff=d.diff;if(d.mode)pick.mode=d.mode;NET.casRoom=typeof d.room==='string'?d.room.slice(0,80):'';pick.pvp=d.pvp||'coop';pick.map=MAP_IDS.includes(d.map)?d.map:'yard';pick.size=d.size==='xl'?'xl':'std';pick.oct=!!d.oct;demo=false;
       if(Array.isArray(d.us)&&hostInt(d.us[0],0,4294967295)&&hostInt(d.us[1],0,US.levels-1)){US_RUN.seed=d.us[0];US_RUN.level=d.us[1]}   // THE UNDERSTRIP: the host's run and level
-      newGame(d.roster,d.pvp||'',{gid:d.gid,mods:d.mods,job:d.job,guest:true,usLives:Array.isArray(d.us)?d.us[2]|0:undefined});replayFx(d.shots||[]);NET.lastN=0;NET.inGame=true;enterGame();modsToast();break;
+      newGame(d.roster,d.pvp||'',{gid:d.gid,mods:d.mods,job:d.job,guest:true,usLives:Array.isArray(d.us)?d.us[2]|0:undefined});replayFx(d.shots||[]);NET.lastN=d.n|0;NET.inGame=true;enterGame();modsToast();break;
     case'ping':break;
     case's':if(NET.inGame&&d.n>NET.lastN){NET.lastN=d.n;applySnap(d)}break;
     case'x':if(NET.inGame){if(campaign()&&d.cm!==undefined){if(d.cm<game.chapter)break;if(d.cm!==game.chapter)changeChapter(d.cm,true)}if(d.pi)applyInfo(d.pi);if(d.wl)decodeWalls(d.wl);if(d.wd)applyWallDiff(d.wd);replayFx(d.fx||[])}break;

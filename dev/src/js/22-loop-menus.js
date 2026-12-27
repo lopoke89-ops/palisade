@@ -227,15 +227,16 @@ function crewRow(r,label){
   return li;
 }
 function renderPauseCrew(){
-  const el=$('pauseCrew');el.hidden=NET.mode!=='host'||!NET.inGame;
-  if(el.hidden)return;const ul=$('pauseCrewList');ul.textContent='';for(const r of NET.roster)ul.append(crewRow(r));
+  const el=$('pauseCrew');el.hidden=NET.mode!=='host'&&NET.mode!=='guest'||!NET.inGame;if(el.hidden)return;
+  el.querySelector('.eyebrow').textContent=NET.mode==='host'?'CREW · HOST CONTROLS':'CREW';
+  const ul=$('pauseCrewList');ul.textContent='';for(const r of NET.roster)ul.append(crewRow(r,`${r.name.toUpperCase()} · ${CLASSES[r.cls]?.name||'PLAYER'}${platText(r)}${r.id===myId?' · YOU':''}`));
 }
 function renderLobby(){
   renderPartyState();if(!$('pg-lobby').hidden)renderMapPanel();
   $('lCode').textContent=NET.code||'····';
   const ul=$('lList');ul.textContent='';
   const base=pick.pvp==='base',host=NET.mode==='host';
-  for(const r of NET.roster){const tm=TEAMS[r.team]||TEAMS.a,li=crewRow(r,`${r.name.toUpperCase()} · ${CLASSES[r.cls].name}${base?' · '+tm.name:''}${r.id==='host'?' · HOST':r.ready?' · READY ✓':' · NOT READY'}${r.id===myId?' · YOU':''}`);li.classList.toggle('ready',r.id!=='host'&&!!r.ready);
+  for(const r of NET.roster){const tm=TEAMS[r.team]||TEAMS.a,li=crewRow(r,`${r.name.toUpperCase()} · ${CLASSES[r.cls].name}${base?' · '+tm.name:''}${platText(r)}${r.id==='host'?'':r.ready?' · READY ✓':' · NOT READY'}${r.id===myId?' · YOU':''}`);li.classList.toggle('ready',r.id!=='host'&&!!r.ready);
     if(base)li.style.borderLeftColor=tm.col;else if(pick.pvp==='ffa')li.style.borderLeftColor='#e0664a';ul.append(li)}
   if(pick.pvp==='coop'){const dl=document.createElement('li');dl.className='ai';dl.textContent='DELGADO · SUPPLY RUNNER · AI';ul.append(dl)}
   $('lStart').hidden=!host;$('shareBtn').hidden=false;$('lTeam').hidden=!base;$('lLock').hidden=!host;$('lLock').textContent=NET.roomLocked?'UNLOCK ROOM':'LOCK ROOM';

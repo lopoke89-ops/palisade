@@ -1,7 +1,9 @@
 PALISADE: phone version with online co-op
 =========================================
 
-PUBLISHED RELEASE: v0.12.6 / yard-31: real recorded sound effects placed left and right, raiders that move like people and fall when they are hit, and hit markers. Refresh/reopen until the footer shows v0.12.6.
+PUBLISHED RELEASE: v0.12.7 / yard-31: web and desktop players can host and join each other in every mode, and the crew list shows who plays on which. Refresh/reopen until the footer shows v0.12.7.
+
+PREVIOUS RELEASE: v0.12.6 / yard-31: real recorded sound effects placed left and right, raiders that move like people and fall when they are hit, and hit markers.
 
 PREVIOUS RELEASE: v0.12.5 / yard-31: THE UNDERSTRIP, a co-op dungeon crawl under the Strip in ten levels and three regions, with four two-stage bosses, its own case of 30 items and rewards that grow with depth ([PR #34](https://github.com/lopoke89-ops/palisade/pull/34) to [PR #39](https://github.com/lopoke89-ops/palisade/pull/39)). Since then: Edge on Xbox plays with a controller, without touch controls and with less memory ([PR #40](https://github.com/lopoke89-ops/palisade/pull/40), [PR #41](https://github.com/lopoke89-ops/palisade/pull/41)), and a sign-in that can't be renewed keeps the device's saves. [Play PALISADE](https://lopoke89-ops.github.io/palisade/); history in [dev/STATUS.md](dev/STATUS.md).
 

@@ -18,7 +18,8 @@ async function answerInvite(i,yes){
  const leaving=inRoom()||!demo&&inRun();
  if(yes&&leaving&&FR.invConfirm!==i.id){FR.invConfirm=i.id;FR.msg='Accepting leaves your current room or run. Select LEAVE & JOIN to confirm.';renderSocial();return}
  const owner=myUid(),epoch=FR.accountEpoch,scope=[NET.mode,NET.code,game.gid,demo].join('|'),current=()=>owner===myUid()&&epoch===FR.accountEpoch;FR.busy=true;renderSocial();
- try{const r=await rpc('lobby_invite_answer',{p_id:i.id,p_accept:yes,p_proto:PROTO});if(!current())return;
+ try{let r=await rpc('lobby_invite_answer',{p_id:i.id,p_accept:yes,p_proto:PROTO});if(!current())return;
+   if(!r.ok&&yes&&/Different game version/.test(r.j?.message||'')){r=await rpc('lobby_invite_answer',{p_id:i.id,p_accept:yes,p_proto:PROTO_OLD});if(!current())return}   // a room on an older desktop build
    if(!r.ok){FR.msg=sbErr(r);return}
    if(yes&&scope!==[NET.mode,NET.code,game.gid,demo].join('|')){FR.invConfirm='';FR.msg='Your room or run changed while accepting. Joining was canceled; ask your friend to resend.';return}
    FR.invConfirm='';FR.msg=yes?'Connecting to your friend…':'Invitation declined.';

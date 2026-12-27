@@ -14,7 +14,7 @@ function rlyDisconnect(){
 function rlyChannel(peer,ch='r'){
  return {peer,label:ch,get open(){return RLY.connected},send(data){rlySend({type:'packet',to:peer,data},ch==='u')},close(){rlySend({type:'remove',peer})}};
 }
-function rlyHello(){NET.toHost({t:'hello',name:myName(),cls:pick.cls,cos:cosStr(myCos()),v:PROTO_OLD,v2:PROTO,sk:mySkills(),uid:myUid(),session:ROOM_SESSION,invitationSession:RLY.incarnation});}
+function rlyHello(){NET.toHost({t:'hello',name:myName(),cls:pick.cls,cos:cosStr(myCos()),v:PROTO_OLD,v2:PROTO,plat:PLAT,sk:mySkills(),uid:myUid(),session:ROOM_SESSION,invitationSession:RLY.incarnation});}
 function rlyHostPeer(id,resumed){
  let c=NET.conns.get(id);
  if(!c){c={r:rlyChannel(id),u:rlyChannel(id,'u'),pid:null,heard:performance.now()};NET.conns.set(id,c)}
@@ -54,7 +54,7 @@ async function rlyConnect(){
    if(RLY.role==='host'){
     NET.mode='host';
     if(reset){for(const [id,c]of NET.conns){if(c.pid&&players.has(c.pid))stashLeaver(c,players.get(c.pid));if(c.pid)players.delete(c.pid)}NET.conns.clear();NET.roster=NET.roster.filter(p=>p.id==='host');}
-    if(first){myId='host';NET.roster=[{id:'host',name:myName(),cls:pick.cls,cos:cosStr(myCos()),team:'a',sk:mySkills()}];NET.roomLocked=false;lobbyStartPublishing();NET.autoCasino=false;startOnline();}
+    if(first){myId='host';NET.roster=[{id:'host',name:myName(),cls:pick.cls,cos:cosStr(myCos()),team:'a',sk:mySkills(),plat:PLAT}];NET.roomLocked=false;lobbyStartPublishing();NET.autoCasino=false;startOnline();}
     else broadcastLobby();
    }else{NET.host={r:rlyChannel('host'),u:rlyChannel('host','u')};if(first||reset)rlyHello();else rlySend({type:'ping'});}
    clearInterval(RLY.heartbeat);RLY.heartbeat=setInterval(rlyHeartbeat,5000);return;

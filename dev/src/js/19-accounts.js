@@ -312,7 +312,7 @@ async function lobbyPublish(){
   await registerInviteRoom();if(owner!==myUid()||inc!==NET.incarnation||NET.mode!=='host')return;
   if(!listing()){sbFetch('/rest/v1/lobbies?host_id=eq.'+encodeURIComponent(owner),{method:'DELETE'});return}
   const coop=(pick.pvp||'coop')==='coop',n=NET.inGame&&!demo?players.size:NET.roster.length;
-  const body={host_id:myUid(),code:NET.code,name:cleanChat(`${myName()}'s game`).slice(0,24)||'Open game',mode:pick.pvp||'coop',
+  const body={host_id:myUid(),code:NET.code,name:cleanChat(`${myName()} · WEB`).slice(0,24)||'Open game',mode:pick.pvp||'coop',
     length:coop?pick.mode:null,diff:coop?pick.diff:null,players:Math.max(1,Math.min(6,n)),in_game:!!NET.inGame,proto:PROTO};
   await sbFetch('/rest/v1/lobbies',{method:'POST',body,headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
 }
@@ -326,7 +326,7 @@ async function refreshLobbies(){
   if(!cloudOn){say('The Open Games list works on the web version of the game.');return}
   if(!acct.s){say(acct.state==='down'?'Can\'t reach the game server right now. Joining by code still works.':'Connecting…');return}
   if(lobBusy)return;lobBusy=true;
-  let r={ok:false,status:0};if(await freshToken())r=await sbFetch(`/rest/v1/lobbies?select=code,name,mode,length,diff,players,in_game&proto=eq.${PROTO}&order=updated_at.desc&limit=30`);
+  let r={ok:false,status:0};if(await freshToken())r=await sbFetch(`/rest/v1/lobbies?select=code,name,mode,length,diff,players,in_game&proto=in.(${PROTO},${PROTO_OLD})&order=updated_at.desc&limit=30`);
   lobBusy=false;
   if(!r.ok||!Array.isArray(r.j)){say('Couldn\'t load the list. Joining by code still works.');return}
   const rows=r.j.filter(g=>g.code!==NET.code);
