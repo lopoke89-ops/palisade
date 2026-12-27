@@ -21,6 +21,7 @@ var mus_lp: AudioEffectLowPassFilter
 var mus_rv: AudioEffectReverb
 var hum: AudioStreamPlayer   # Area 67's hum (usAmbience)
 var hum_pb: AudioStreamGeneratorPlayback
+static var hum_gen: AudioStreamGenerator   # kept once made: the sound thread still reads it for a moment after the hum stops
 var hum_ph := [0.0, 0.0, 0.0]   # the two tones' and the drift's phases
 var hum_lp := 0.0
 var hum_g := 0.0
@@ -348,7 +349,9 @@ func _us_audio(dt: float, r: Array) -> void:
 	if hum == null:
 		if not on:
 			return
-		var gen := AudioStreamGenerator.new()
+		if hum_gen == null:
+			hum_gen = AudioStreamGenerator.new()
+		var gen := hum_gen
 		gen.mix_rate = 22050.0
 		gen.buffer_length = 0.25
 		hum = AudioStreamPlayer.new()
@@ -372,12 +375,18 @@ func _us_audio(dt: float, r: Array) -> void:
 		var v: float = hum_lp * hum_g
 		hum_pb.push_frame(Vector2(v, v))
 	if hum_g < 0.0005 and not on:
+		hum.stop()
 		hum.queue_free()
 		hum = null
 		hum_pb = null
 
 
 func _exit_tree() -> void:
+	if hum != null:   # quitting from Area 67: let the sound thread finish with it before anything is freed
+		hum.stop()
+		hum = null
+		hum_pb = null
+		OS.delay_msec(60)
 	if mus_cur != null:
 		mus_cur.stop()
 		mus_cur.stream = null

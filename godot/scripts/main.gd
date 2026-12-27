@@ -30,6 +30,7 @@ var flashes: Array = []
 var rings: Array = []
 var zaps: Array = []
 var slashes: Array = []
+var pen3 = null   # V3Fx, while it draws the warnings into the world for the first and third person views
 var us_shop: UsTradeUI
 var armory_open := false
 var arm_buttons: Array = []   # [Rect2, key] drawn this frame, clicked in _unhandled_input
@@ -1509,24 +1510,20 @@ func _draw_scene() -> void:
 # ---------------------------------------------------------------- layers over the world
 
 ## boss warnings, the harpoon chain, the evac ring, lightning and blade arcs: over the night so they always read
+## (the first and third person views have no such layer: V3Fx calls this with itself as pen3 and no layer, and the
+## shapes below go into the world instead, so a warning is written once for every view)
 func _paint_fx(layer: CanvasItem) -> void:
 	cv = layer
-	var u := v.u
-	var WH := v.WH
 	var pulse_s := 0.55 + 0.45 * sin(sim.game.time * 22.0)
 	for e in sim.enemies:   # spotters: a red laser while they line up, solid with a mark over the soldier once they have them
 		if e.type != "spotter" or e.get("st", 0) == 0:
 			continue
-		var a := iso(e.x, e.y) - Vector2(0, v.WH * 0.55)
-		var b := iso(e.lx, e.ly)
-		cv.draw_line(a, b - Vector2(0, v.WH * 0.55), Color(1, 60 / 255.0, 50 / 255.0, 0.75 if e.st == 2 else 0.25 + 0.3 * pulse_s), (1.3 if e.st == 2 else 0.9) * u)
+		_beam(e.x, e.y, 0.55, e.lx, e.ly, 0.55, Color(1, 60 / 255.0, 50 / 255.0, 0.75 if e.st == 2 else 0.25 + 0.3 * pulse_s), 1.3 if e.st == 2 else 0.9)
 		if e.st == 2:
-			var y := b.y - v.WH * 1.9
-			var sz := 5 * u
-			cv.draw_colored_polygon(PackedVector2Array([Vector2(b.x, y - sz), Vector2(b.x + sz * 0.7, y), Vector2(b.x, y + sz), Vector2(b.x - sz * 0.7, y)]), c("#ff4a3a"))
+			_mark(e.lx, e.ly, c("#ff4a3a"))
 	_draw_boss_fx()
 	for chn in sim.chains:   # the Ferryman's harpoon chain
-		cv.draw_dashed_line(iso(chn.x0, chn.y0) - Vector2(0, v.WH * 0.55), iso(chn.x1, chn.y1) - Vector2(0, v.WH * 0.44), Color(200 / 255.0, 205 / 255.0, 200 / 255.0, chn.life / chn.max), 2.2 * v.u, 4 * v.u)
+		_beam(chn.x0, chn.y0, 0.55, chn.x1, chn.y1, 0.44, Color(200 / 255.0, 205 / 255.0, 200 / 255.0, chn.life / chn.max), 2.2, 4.0)
 	if sim.game.get("fb") != null and sim.game.fb.evac != null:   # the evac site
 		var E: Dictionary = sim.game.fb.evac
 		var pulse := 0.55 + 0.45 * sin(sim.game.time * 6.0)
@@ -1537,6 +1534,9 @@ func _paint_fx(layer: CanvasItem) -> void:
 			_ring(E.x, E.y, E.r * clampf(ev_p / Sim.BLITZ.hold, 0, 1), c("#ffffff"), 3.0)
 	for z in zaps:
 		var a: float = z.life / z.max
+		if pen3 != null:
+			pen3.warn_zap(z.pts, a)
+			continue
 		var pts := PackedVector2Array()
 		for n in z.pts.size() - 1:
 			var p0 := iso(z.pts[n].x, z.pts[n].y) - Vector2(0, v.WH * 0.6)
@@ -1553,6 +1553,9 @@ func _paint_fx(layer: CanvasItem) -> void:
 	for sl in slashes:
 		var sp := iso(sl.x, sl.y)
 		var a: float = sl.life / sl.max
+		if pen3 != null:
+			pen3.warn_arc(sl.x, sl.y, 0.6, 0.85, atan2(sl.ay, sl.ax) - 1.1, 2.2, Color(1, 0.9, 0.85, 0.8 * a), 3.0)
+			continue
 		var a0 := v.world_dir_to_screen(Vector2(sl.ax, sl.ay)).angle()
 		cv.draw_set_transform(Vector2(sp.x, sp.y - v.WH * 0.6), 0, Vector2(1, 0.6))
 		cv.draw_arc(Vector2.ZERO, v.TW2 * 1.2, a0 - 1.1, a0 + 1.1, 18, Color(1, 0.9, 0.85, 0.8 * a), 3 * v.u)
@@ -2422,15 +2425,12 @@ func _draw_hud() -> void:
 ## boss warnings (drawBossFx in 16-characters.js): the Demolisher's red line and landing ring, the Butcher's wedge and
 ## charge lane, the Stormcaller's blue line (dashed while it tracks you, solid once it locks)
 func _draw_boss_fx() -> void:
-	var u := v.u
-	var ch := v.WH * 0.55
 	var pulse := 0.55 + 0.45 * sin(sim.game.time * 22.0)
 	for e in sim.enemies:
 		if e.type != "boss" or e.st == 0:
 			continue
 		var f: float = maxf(0.0, e.stT / e.stM)
-		var b0 := iso(e.x, e.y)
-		if _draw_new_fx(e, f, pulse, ch):
+		if _draw_new_fx(e, f, pulse):
 			continue
 		var kb: String = Sim.boss_def(e.boss).get("base", e.boss)
 		if e.boss == "demolisher":
@@ -2438,48 +2438,30 @@ func _draw_boss_fx() -> void:
 			var L := Vector2(e.lx - e.x, e.ly - e.y).length()
 			var col := Color(1, 60 / 255.0, 40 / 255.0, 0.5 + 0.45 * pulse)
 			for o in ([-0.3, 0.0, 0.3] if e.st == 2 else [0.0]):
-				var q := iso(e.x + cos(a + o) * L, e.y + sin(a + o) * L)
-				cv.draw_dashed_line(b0 - Vector2(0, ch * 1.2), q - Vector2(0, ch * 1.2), col, 2.2 * u, 7 * u)
-				cv.draw_set_transform(q, 0, Vector2(1, 0.5))
-				cv.draw_arc(Vector2.ZERO, v.TW2 * 1.5 * (1.15 - f * 0.15), 0, TAU, 40, col, 2.2 * u)
-				cv.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+				var qx: float = e.x + cos(a + o) * L
+				var qy: float = e.y + sin(a + o) * L
+				_beam(e.x, e.y, 0.66, qx, qy, 0.66, col, 2.2, 7.0)
+				_ring(qx, qy, 1.5 * (1.15 - f * 0.15), col, 2.2, 40)
 		elif kb == "butcher" and e.st == 1:
-			var a0 := atan2(e.aim.y, e.aim.x)
-			var pts := PackedVector2Array([b0])
-			for k in 11:
-				var a := a0 + (k / 10.0 - 0.5) * 2.4
-				pts.append(iso(e.x + cos(a) * 1.5, e.y + sin(a) * 1.5))
-			cv.draw_colored_polygon(pts, Color(1, 50 / 255.0, 40 / 255.0, 0.18 + 0.2 * pulse))
+			_fan(e.x, e.y, atan2(e.aim.y, e.aim.x), 1.5, 1.2, Color(1, 50 / 255.0, 40 / 255.0, 0.18 + 0.2 * pulse))
 		elif kb == "butcher" and e.st == 2:
-			var dx: float = e.lx - e.x
-			var dy: float = e.ly - e.y
-			var l := maxf(0.001, Vector2(dx, dy).length())
-			var nx := -dy / l * 0.45
-			var ny := dx / l * 0.45
-			var P := PackedVector2Array([iso(e.x + nx, e.y + ny), iso(e.lx + nx, e.ly + ny), iso(e.lx - nx, e.ly - ny), iso(e.x - nx, e.y - ny)])
-			cv.draw_colored_polygon(P, Color(1, 50 / 255.0, 40 / 255.0, 0.16 + 0.22 * pulse))
-			P.append(P[0])
-			cv.draw_polyline(P, Color(1, 80 / 255.0, 60 / 255.0, 0.6 + 0.3 * pulse), 1.6 * u)
+			_lane(e.x, e.y, e.lx, e.ly, 0.45, Color(1, 50 / 255.0, 40 / 255.0, 0.16 + 0.22 * pulse), Color(1, 80 / 255.0, 60 / 255.0, 0.6 + 0.3 * pulse))
 		elif kb == "storm" and e.boss == "tempest" and e.st == 1:
 			var a := atan2(e.ly - e.y, e.lx - e.x)
 			for sgn in [-1.0, 1.0]:
 				var ox: float = -sin(a) * Sim.TWIN_GAP * sgn
 				var oy: float = cos(a) * Sim.TWIN_GAP * sgn
-				var q := iso(clampf(e.x + ox + cos(a) * 12, 0, sim.N), clampf(e.y + oy + sin(a) * 12, 0, sim.N))
-				var p0 := iso(e.x + ox, e.y + oy)
 				var col := Color(191 / 255.0, 244 / 255.0, 1, (0.75 + 0.25 * pulse) if f < 0.36 else (0.35 + 0.3 * pulse))
-				cv.draw_dashed_line(p0 - Vector2(0, ch), q - Vector2(0, ch), col, 1.6 * u, 6 * u)
+				_beam(e.x + ox, e.y + oy, 0.55, clampf(e.x + ox + cos(a) * 12, 0, sim.N), clampf(e.y + oy + sin(a) * 12, 0, sim.N), 0.55, col, 1.6, 6.0)
 		elif kb == "storm":
 			var dx: float = e.lx - e.x
 			var dy: float = e.ly - e.y
 			var l := maxf(0.001, Vector2(dx, dy).length())
-			var q := iso(clampf(e.x + dx / l * 12, 0, sim.N), clampf(e.y + dy / l * 12, 0, sim.N))
+			var qx := clampf(e.x + dx / l * 12, 0, sim.N)
+			var qy := clampf(e.y + dy / l * 12, 0, sim.N)
 			var locked := f < 0.36
 			var col := Color(127 / 255.0, 224 / 255.0, 1, (0.75 + 0.25 * pulse) if locked else (0.35 + 0.3 * pulse))
-			if locked:
-				cv.draw_line(b0 - Vector2(0, ch), q - Vector2(0, ch), col, 2.4 * u)
-			else:
-				cv.draw_dashed_line(b0 - Vector2(0, ch), q - Vector2(0, ch), col, 1.4 * u, 6 * u)
+			_beam(e.x, e.y, 0.55, qx, qy, 0.55, col, 2.4 if locked else 1.4, 0.0 if locked else 6.0)
 
 
 # ---------------------------------------------------------------- armory (20-locker-ui.js)
@@ -2611,19 +2593,30 @@ func _draw_armory() -> void:
 	pass
 
 
-func _ring(x: float, y: float, r: float, col: Color, w: float = 2.0) -> void:
+## the warnings' shapes (tiles; heights h in walls; widths and dashes in base pixels), on the canvas or, with pen3 set,
+## in the world
+func _ring(x: float, y: float, r: float, col: Color, w: float = 2.0, n: int = 44) -> void:
+	if pen3 != null:
+		pen3.warn_ring(x, y, r, col, w)
+		return
 	var q := iso(x, y)
 	cv.draw_set_transform(q, 0, Vector2(1, 0.5))
-	cv.draw_arc(Vector2.ZERO, v.TW2 * r, 0, TAU, 44, col, w * v.u)
+	cv.draw_arc(Vector2.ZERO, v.TW2 * r, 0, TAU, n, col, w * v.u)
 	cv.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 
 func _disc(x: float, y: float, r: float, col: Color) -> void:
+	if pen3 != null:
+		pen3.warn_disc(x, y, r, col)
+		return
 	var q := iso(x, y)
 	oval(q.x, q.y, v.TW2 * r, v.TH2 * r, col)
 
 
 func _lane(x0: float, y0: float, x1: float, y1: float, w: float, fill: Color, line: Color) -> void:
+	if pen3 != null:
+		pen3.warn_lane(x0, y0, x1, y1, w, fill, line)
+		return
 	var dx := x1 - x0
 	var dy := y1 - y0
 	var l := maxf(0.001, Vector2(dx, dy).length())
@@ -2636,16 +2629,45 @@ func _lane(x0: float, y0: float, x1: float, y1: float, w: float, fill: Color, li
 
 
 func _wedge(e: Dictionary, range_: float, half: float, fill: Color) -> void:
-	var a0 := atan2(e.ly - e.y, e.lx - e.x)
-	var pts := PackedVector2Array([iso(e.x, e.y)])
+	_fan(e.x, e.y, atan2(e.ly - e.y, e.lx - e.x), range_, half, fill)
+
+
+func _fan(x: float, y: float, a0: float, range_: float, half: float, fill: Color) -> void:
+	if pen3 != null:
+		pen3.warn_fan(x, y, a0, range_, half, fill)
+		return
+	var pts := PackedVector2Array([iso(x, y)])
 	for n in 11:
 		var a := a0 + (n / 10.0 - 0.5) * half * 2
-		pts.append(iso(e.x + cos(a) * range_, e.y + sin(a) * range_))
+		pts.append(iso(x + cos(a) * range_, y + sin(a) * range_))
 	cv.draw_colored_polygon(pts, fill)
 
 
+func _beam(x0: float, y0: float, h0: float, x1: float, y1: float, h1: float, col: Color, w: float, dash: float = 0.0) -> void:
+	if pen3 != null:
+		pen3.warn_beam(x0, y0, h0, x1, y1, h1, col, w, dash)
+		return
+	var a := iso(x0, y0) - Vector2(0, v.WH * h0)
+	var b := iso(x1, y1) - Vector2(0, v.WH * h1)
+	if dash > 0.0:
+		cv.draw_dashed_line(a, b, col, w * v.u, dash * v.u)
+	else:
+		cv.draw_line(a, b, col, w * v.u)
+
+
+## the spotter's mark over whoever they have
+func _mark(x: float, y: float, col: Color) -> void:
+	if pen3 != null:
+		pen3.warn_mark(x, y, col)
+		return
+	var b := iso(x, y)
+	var top := b.y - v.WH * 1.9
+	var sz := 5 * v.u
+	cv.draw_colored_polygon(PackedVector2Array([Vector2(b.x, top - sz), Vector2(b.x + sz * 0.7, top), Vector2(b.x, top + sz), Vector2(b.x - sz * 0.7, top)]), col)
+
+
 ## the warnings for the moves (drawBossMove), the Blitz variants, the Foreman, winter and the Destroyer
-func _draw_new_fx(e: Dictionary, f: float, pulse: float, ch: float) -> bool:
+func _draw_new_fx(e: Dictionary, f: float, pulse: float) -> bool:
 	var st: int = e.st
 	var M: Dictionary = Sim.MOVE
 	var D: Dictionary = Sim.DEST
@@ -2665,6 +2687,9 @@ func _draw_new_fx(e: Dictionary, f: float, pulse: float, ch: float) -> bool:
 			for n in 4:
 				var r: float = (0.35 + n * 0.18) * M.cyclone.r
 				var a: float = sim.game.time * 8 + n
+				if pen3 != null:
+					pen3.warn_arc(cp.x, cp.y, 0.1 + n * 0.45, r, a, 4.2, Color(220 / 255.0, 248 / 255.0, 1, 0.75), 1.6)
+					continue
 				cv.draw_set_transform(Vector2(q.x, q.y - n * 6 * v.u), 0, Vector2(1, 0.5))
 				cv.draw_arc(Vector2.ZERO, v.TW2 * r, a, a + 4.2, 20, Color(220 / 255.0, 248 / 255.0, 1, 0.75), 1.6 * v.u)
 				cv.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
@@ -2678,8 +2703,9 @@ func _draw_new_fx(e: Dictionary, f: float, pulse: float, ch: float) -> bool:
 					da = TAU - da
 				if da < 0.4:
 					continue
-				var bar := iso(e.lx + cos(a) * M.cage.r, e.ly + sin(a) * M.cage.r)
-				cv.draw_line(bar, bar - Vector2(0, ch * (1.2 - f * 0.6)), Color(230 / 255.0, 250 / 255.0, 1, 0.6 + 0.35 * pulse), 2 * v.u)
+				var bx: float = e.lx + cos(a) * M.cage.r
+				var by: float = e.ly + sin(a) * M.cage.r
+				_beam(bx, by, 0.0, bx, by, 0.55 * (1.2 - f * 0.6), Color(230 / 255.0, 250 / 255.0, 1, 0.6 + 0.35 * pulse), 2.0)
 		25:
 			_wedge(e, M.flame.range, M.flame.half, Color(1, 140 / 255.0, 40 / 255.0, 0.16 + 0.2 * pulse))
 		26:
@@ -2709,10 +2735,11 @@ func _draw_new_fx(e: Dictionary, f: float, pulse: float, ch: float) -> bool:
 			var r := 3.4 if e.boss == "rime" else 2.3
 			_disc(e.lx, e.ly, r, Color(120 / 255.0, 1, 220 / 255.0, 0.2 + 0.1 * pulse))
 			_ring(e.lx, e.ly, r, c("#d2fff0"), 1.4)
-			var lq := iso(e.lx, e.ly)
-			label("ICE RUPTURE", lq.x, lq.y - v.WH, c("#d8fff3"), 12)
+			if pen3 == null:
+				var lq := iso(e.lx, e.ly)
+				label("ICE RUPTURE", lq.x, lq.y - v.WH, c("#d8fff3"), 12)
 		102:
-			cv.draw_dashed_line(iso(e.x, e.y), iso(e.lx, e.ly), c("#d5fff0"), 5 * v.u, 6 * v.u)
+			_beam(e.x, e.y, 0.0, e.lx, e.ly, 0.0, c("#d5fff0"), 5.0, 6.0)
 		40:
 			for p in sim.rocket_pts(e.x, e.y, e.lx, e.ly):
 				_disc(p.x, p.y, D.rockets.R * 0.8, Color(1, 60 / 255.0, 40 / 255.0, 0.1 + 0.15 * pulse))
@@ -2724,8 +2751,7 @@ func _draw_new_fx(e: Dictionary, f: float, pulse: float, ch: float) -> bool:
 			var dx: float = e.lx - e.x
 			var dy: float = e.ly - e.y
 			var l := maxf(0.001, Vector2(dx, dy).length())
-			var q := iso(clampf(e.x + dx / l * 12, 0, sim.N), clampf(e.y + dy / l * 12, 0, sim.N))
-			cv.draw_line(iso(e.x, e.y) - Vector2(0, ch), q - Vector2(0, ch), Color(127 / 255.0, 224 / 255.0, 1, (0.8 if f < 0.32 else 0.4 + 0.3 * pulse)), (2.6 if f < 0.32 else 1.4) * v.u)
+			_beam(e.x, e.y, 0.55, clampf(e.x + dx / l * 12, 0, sim.N), clampf(e.y + dy / l * 12, 0, sim.N), 0.55, Color(127 / 255.0, 224 / 255.0, 1, (0.8 if f < 0.32 else 0.4 + 0.3 * pulse)), 2.6 if f < 0.32 else 1.4)
 		44:
 			_disc(e.x, e.y, D.gas.r * (1 - f), Color(120 / 255.0, 200 / 255.0, 70 / 255.0, 0.14 + 0.1 * pulse))
 			_ring(e.x, e.y, D.gas.r, Color(160 / 255.0, 240 / 255.0, 90 / 255.0, 0.55 + 0.35 * pulse), 2.2)
@@ -2739,7 +2765,7 @@ func _draw_new_fx(e: Dictionary, f: float, pulse: float, ch: float) -> bool:
 		_:
 			var kb: String = Sim.boss_def(e.boss).get("base", e.boss)
 			if e.boss == "arsonist" and st == 1:
-				cv.draw_dashed_line(iso(e.x, e.y) - Vector2(0, ch), iso(e.lx, e.ly) - Vector2(0, ch), Color(1, 90 / 255.0, 26 / 255.0, 0.5 + 0.45 * pulse), 2 * v.u, 7 * v.u)
+				_beam(e.x, e.y, 0.55, e.lx, e.ly, 0.55, Color(1, 90 / 255.0, 26 / 255.0, 0.5 + 0.45 * pulse), 2.0, 7.0)
 				for n in 4:
 					var t := 0.5 + n * 0.18
 					_ring(e.x + (e.lx - e.x) * t, e.y + (e.ly - e.y) * t, 1.0, Color(1, 90 / 255.0, 26 / 255.0, 0.55 + 0.35 * pulse), 1.6)

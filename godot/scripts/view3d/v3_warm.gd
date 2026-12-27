@@ -6,6 +6,8 @@ extends RefCounted
 ## - the shaders of a material's first draw. The Compatibility renderer builds a shader when something is first drawn
 ##   with it, then once more for each way it's lit: beside a lamp and away from one are two programs;
 ## - the see-through copies a body, a kill effect or a stealthed soldier fades out with (V3Actors.fade).
+## The first and third person views (F6) are a fourth: their haze, torch and perspective make every one of those shaders
+## again, and the hands and the gun load with them. Where F6 works, all of it is drawn in those views too (_views).
 ## So each is drawn far under size beside a lamp and away from every lamp, solid and faded, with
 ## RenderingServer.force_draw(false): nothing of it reaches the screen. It all happens in the frame that builds the map,
 ## which is a load anyway. Only reads the sim, and never its random numbers.
@@ -35,6 +37,11 @@ func cast() -> Array:
 	for t in V3Actors.RAIDERS:
 		out.append("enemy:" + t)
 	var bosses := {}
+	if sim.understrip():   # raiders on every level, and this one's boss
+		var here := UsDeep.boss_of(sim)
+		if here != "":
+			out.append("enemy:" + here)
+		return out.filter(func(cid): return V.lib.has(cid))
 	var waves := ENDLESS_WAVES if is_inf(sim.game.waves) else int(sim.game.waves)
 	for w in range(1, waves + 1):
 		bosses[sim.boss_of(w)] = true
@@ -56,9 +63,13 @@ func _now() -> Array:
 	return [Quality3D.shadows, Quality3D.msaa]
 
 
-## a raid whose things aren't drawn yet: a new match or map, or other quality settings
+func _match() -> Array:
+	return [V.m.game_n, sim.map_id, sim.N, int(sim.game.us.level) if sim.understrip() else -1, _now()]
+
+
+## a raid whose things aren't drawn yet: a new match, map or Understrip level, or other quality settings
 func due() -> bool:
-	return ran != [V.m.game_n, sim.map_id, sim.N, _now()] and not (V.m.demo or sim.pvp() != "" or sim.casino() or sim.understrip())
+	return ran != _match() and not (V.m.demo or sim.pvp() != "" or sim.casino() or (sim.understrip() and V.m.net.mode != "solo"))
 
 
 ## a loading card, up from here to the frame's own draw. Drawn at once and by hand, as the frame that loads never gets
@@ -80,7 +91,7 @@ func cover() -> void:
 	V.m.glow_tex.draw_rect(glow, Rect2(size * 0.5, Vector2.ONE), false)
 	RenderingServer.canvas_item_set_parent(item, cv)
 	RenderingServer.canvas_item_add_rect(item, Rect2(Vector2.ZERO, size), Color("#14120f"))
-	V.m.font.draw_string(item, Vector2(0, size.y * 0.5), "GETTING THE RAID READY", HORIZONTAL_ALIGNMENT_CENTER, size.x, int(22 * u), Color("#dcd2ba"))
+	V.m.font.draw_string(item, Vector2(0, size.y * 0.5), "GETTING THE TUNNELS READY" if sim.understrip() else "GETTING THE RAID READY", HORIZONTAL_ALIGNMENT_CENTER, size.x, int(22 * u), Color("#dcd2ba"))
 	vp.disable_3d = true
 	RenderingServer.force_draw(true)
 	vp.disable_3d = false
@@ -93,7 +104,7 @@ func cover() -> void:
 func run() -> void:
 	last_us = 0
 	last_new = []
-	ran = [V.m.game_n, sim.map_id, sim.N, _now()]
+	ran = _match()
 	var t0 := Time.get_ticks_usec()
 	if _now() != lit:
 		done.clear()
@@ -162,7 +173,8 @@ func run() -> void:
 		for n in loose:
 			V.add_child(n)
 			bodies.append([n, n.transform, true, false])
-	if bodies.is_empty():
+	var views: bool = V.inspector.suits(V.m) and (_new("views|" + ("under" if sim.understrip() else "yard")) or not bodies.is_empty())
+	if bodies.is_empty() and not views:
 		return
 	V.cam.force_update_transform()
 	for alpha in [1.0, 0.5]:
@@ -175,6 +187,8 @@ func run() -> void:
 				_put(b[0], Transform3D(Basis.from_scale(Vector3.ONE * TINY), at))
 			_effects(F, at)
 			RenderingServer.force_draw(false)
+	if views:
+		_views(bodies, spots)
 	for b in bodies:
 		if b[3]:
 			_fade(b[0], 1.0)
@@ -185,6 +199,63 @@ func run() -> void:
 	for n in loose:
 		n.queue_free()
 	last_us = Time.get_ticks_usec() - t0
+
+
+## the same again as F6 shows it: the map all round from the soldier's eyes, with the hands and the gun, then each body
+func _views(bodies: Array, spots: Array) -> void:
+	var I = V.inspector
+	var F: V3Fx = V.fx
+	var was := [I.mode, I.yaw, I.pitch]
+	for b in bodies:
+		b[0].visible = false
+	if was[0] == 0:
+		I.look(V.m)
+	V.world.frame(0.0)
+	for mode in [I.SHOULDER, I.EYES]:
+		I.mode = mode
+		for q in 4:
+			I.yaw = was[1] + TAU * q / 4.0
+			I.place(V)
+			I.update_model(V, 0.0)
+			V._light(0.0)
+			V.cam.force_update_transform()
+			for n in V.find_children("*", "VisualInstance3D", true, false):   # the torch, the lamps and the hands where they go now
+				n.force_update_transform()
+			RenderingServer.force_draw(false)
+	var card := F._card(-1)   # freed for use by the effects' next update
+	F.near = true
+	for alpha in [1.0, 0.5]:
+		for b in bodies:
+			b[0].visible = alpha == 1.0 or b[3]
+			if b[3]:
+				_fade(b[0], alpha)
+		for at in spots:
+			V.cam.look_at_from_position(at + Vector3(0.0, 0.8, 1.5), at)
+			V.cam.force_update_transform()
+			F.eye = V.cam.global_position
+			F._face()
+			for b in bodies:
+				_put(b[0], Transform3D(Basis.from_scale(Vector3.ONE * TINY), at))
+			if not card.is_empty():
+				card.mi.visible = true
+				card.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+				_put(card.mi, Transform3D(Basis.from_scale(Vector3.ONE * TINY), at))
+			_effects(F, at)
+			for torch in ([false, true] if I.underground else [false]):   # out of the torch's beam, and in it
+				if I.torch != null:
+					I.torch.visible = torch
+					I.torch.global_transform = V.cam.global_transform
+					I.torch.force_update_transform()
+				RenderingServer.force_draw(false)
+	F.near = false
+	I.mode = was[0]
+	I.yaw = was[1]
+	I.pitch = was[2]
+	if was[0] == 0:
+		I.unlook(V.m)
+	V.sync_camera()
+	V._light(0.0)
+	V.world.frame(0.0)
 
 
 func _new(key: String) -> bool:
@@ -245,7 +316,7 @@ func _effects(F: V3Fx, at: Vector3) -> void:
 		F._q(q[1], at, TINY, Color.WHITE)
 		F._commit_mm(q[0], q[1])
 		q[0].get_aabb()   # has the renderer move the batch now: left to the draw, it's lit as where it last was
-	for im in [F.rib, F.rib_mix, F.decal]:
+	for im in [F.rib, F.rib_mix, F.decal, F.warn]:
 		var v := [PackedVector3Array(), PackedColorArray()]
 		F._tri(v, at, at + Vector3(TINY, 0, 0), at + Vector3(0, 0, TINY), Color.WHITE, Color.WHITE, Color.WHITE)
 		F._commit_imm(im, v)

@@ -46,6 +46,15 @@ func run():
 	check(rows[0][2]=="UNDER THE STRIP" and rows[1][2]=="THE UNDERSTRIP","PLAY lists THE UNDERSTRIP's map and length")
 	check(main.menus.US_SOLO[0]=="understrip" and main.menus.MODE_HINT.has("understrip"),"the length sheet offers it solo, with its hint")
 	S.mode=was
+	# Area 67's hum: its generator outlives the player, as the sound thread still reads it for a moment (it crashed there)
+	var A=main.audio
+	A.music_vol=1.0
+	main.sim.new_game(1,"normal",{},{"mode":"understrip","us_level":6})
+	A._us_audio(0.1,["",""])
+	check(A.hum!=null and A.hum.stream==PalAudio.hum_gen,"Area 67 hums")
+	main.sim.new_game(1,"normal",{},{"mode":"understrip"})
+	for i in 40: A._us_audio(0.5,["casino",""])
+	check(A.hum==null and PalAudio.hum_gen!=null,"leaving it stops the hum and keeps its generator")
 	main.sim.dispose()
 	main.queue_free()
 	for i in 3: await process_frame

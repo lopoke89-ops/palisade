@@ -39,6 +39,8 @@ var decal: ArrayMesh   # on the ground: rings, fire, gas, frost, shadows
 var rib_v := []   # [verts, cols] batched before committing
 var mix_v := []
 var dec_v := []
+var warn: ArrayMesh   # first and third person: the attack warnings, clear of the haze, faint through what hides them
+var warn_v := []
 var bullets := {}   # bullet id -> {node, key}
 var bpool := {}   # tracer key -> [Node3D]
 var kills: Array = []   # live kill effects: {node, key, x, y, age, pieces}
@@ -86,6 +88,14 @@ func _init(view) -> void:
 	rib = _imm(_mat(true, null))
 	rib_mix = _imm(_mat(false, null))
 	decal = _imm(_mat(false, null))
+	var clear_mat := _mat(false, null)
+	clear_mat.disable_fog = true
+	clear_mat.render_priority = 1
+	var behind: StandardMaterial3D = clear_mat.duplicate()
+	behind.depth_test = BaseMaterial3D.DEPTH_TEST_INVERTED
+	behind.albedo_color = Color(1, 1, 1, 0.3)
+	clear_mat.next_pass = behind
+	warn = _imm(clear_mat)
 	mat_prop = V.world.mat_props
 
 
@@ -168,6 +178,7 @@ func frame(dt: float) -> void:
 	rib_v = [PackedVector3Array(), PackedColorArray()]
 	mix_v = [PackedVector3Array(), PackedColorArray()]
 	dec_v = [PackedVector3Array(), PackedColorArray()]
+	warn_v = [PackedVector3Array(), PackedColorArray()]
 	prop_seen.clear()
 	near = V.inspector.mode != 0
 	eye = V.cam.global_position
@@ -176,6 +187,9 @@ func frame(dt: float) -> void:
 	_bullets()
 	if near:
 		_near_lights()
+		m.pen3 = self
+		m._paint_fx(null)
+		m.pen3 = null
 	_cards()
 	_kills(dt)
 	_ground()
@@ -188,6 +202,7 @@ func frame(dt: float) -> void:
 	_commit_imm(rib, rib_v)
 	_commit_imm(rib_mix, mix_v)
 	_commit_imm(decal, dec_v)
+	_commit_imm(warn, warn_v)
 	for k in props.keys():
 		if not prop_seen.has(k):
 			props[k].queue_free()
@@ -956,6 +971,123 @@ func _kills(dt: float) -> void:
 		_ring(kf.x, kf.y, gy, 0.5 * 0.55 * (0.7 + birth * 0.6 + drift * 0.25), 0.012, Color(0.36, 0.47, 0.52, 0.45 * fade))
 
 
+# ---------------------------------------------------------------- attack warnings, first and third person
+
+## main._paint_fx's shapes in the world, at the size the attacks reach (the canvas's circles are drawn smaller).
+## Each edge also stands up a little: at eye level a flat ring close by is under the screen and a far one is a sliver.
+const WARN_UP := 0.42
+const WARN_W := 0.014   # half a base pixel's width, in tiles
+
+
+func _curtain(a: Vector3, b: Vector3, col: Color) -> void:
+	var up := Vector3.UP * WARN_UP
+	var foot := Color(col, col.a * 0.5)
+	var top := Color(col, 0.0)
+	_quad4(warn_v, a, b, b + up, a + up, foot, foot, top, top)
+
+
+func warn_ring(x: float, y: float, r: float, col: Color, w: float) -> void:
+	var gy := _gy(x, y) + 0.02
+	_ring(x, y, gy, r, w * WARN_W, col, 44, warn_v)
+	var c: PackedVector2Array = _circle(44)
+	for i in 44:
+		_curtain(Vector3(x + c[i].x * r, gy, y + c[i].y * r), Vector3(x + c[i + 1].x * r, gy, y + c[i + 1].y * r), col)
+
+
+func warn_disc(x: float, y: float, r: float, col: Color) -> void:
+	_disc(x, y, _gy(x, y) + 0.012, r, col, 32, -1.0, warn_v)
+
+
+func warn_lane(x0: float, y0: float, x1: float, y1: float, w: float, fill: Color, line: Color) -> void:
+	var a := Vector3(x0, _gy(x0, y0) + 0.014, y0)
+	var b := Vector3(x1, _gy(x1, y1) + 0.014, y1)
+	var side := Vector3(-(y1 - y0), 0, x1 - x0).normalized() * w
+	_quad4(warn_v, a + side, b + side, b - side, a - side, fill, fill, fill, fill)
+	var P := [a + side, b + side, b - side, a - side]
+	for i in 4:
+		var p: Vector3 = P[i]
+		var q: Vector3 = P[(i + 1) % 4]
+		var e := (q - p).cross(Vector3.UP).normalized() * 1.6 * WARN_W
+		_quad4(warn_v, p + e, q + e, q - e, p - e, line, line, line, line)
+		_curtain(p, q, line)
+
+
+func warn_fan(x: float, y: float, a0: float, r: float, half: float, fill: Color) -> void:
+	var o := Vector3(x, _gy(x, y) + 0.014, y)
+	var edge := Color(fill, minf(1.0, fill.a * 2.5))   # an outline too: from inside it the fill alone is only a tint
+	var last := o + Vector3(cos(a0 - half), 0, sin(a0 - half)) * r
+	_curtain(o, last, edge)
+	_strip(o, last, edge, 3.0)
+	for n in range(1, 13):
+		var a := a0 + (n / 6.0 - 1.0) * half
+		var p := o + Vector3(cos(a), 0, sin(a)) * r
+		_tri(warn_v, o, last, p, fill, fill, fill)
+		_curtain(last, p, edge)
+		_strip(last, p, edge, 3.0)
+		last = p
+	_curtain(o, last, edge)
+	_strip(o, last, edge, 3.0)
+
+
+## a line facing the camera, solid or dashed; no wider close to the eye than a few pixels
+func warn_beam(x0: float, y0: float, h0: float, x1: float, y1: float, h1: float, col: Color, w: float, dash: float = 0.0) -> void:
+	_strip(Vector3(x0, _gy(x0, y0) + h0 * V3.WALL_H, y0), Vector3(x1, _gy(x1, y1) + h1 * V3.WALL_H, y1), col, w, dash)
+
+
+func _strip(a: Vector3, b: Vector3, col: Color, w: float, dash: float = 0.0) -> void:
+	var L := a.distance_to(b)
+	if L < 0.01:
+		return
+	var dir := (b - a) / L
+	var bit := maxf(0.08, dash * V3.PXH * 1.6) if dash > 0.0 else 0.5
+	var s := 0.0
+	var on := true
+	while s < L:
+		var e := minf(L, s + bit)
+		if on:
+			var p := a + dir * s
+			var q := a + dir * e
+			var up := _across(p, dir, Vector3.UP) * minf(w * WARN_W, p.distance_to(eye) * 0.012)
+			var uq := _across(q, dir, Vector3.UP) * minf(w * WARN_W, q.distance_to(eye) * 0.012)
+			_quad4(warn_v, p - up, p + up, q + uq, q - uq, col, col, col, col)
+		if dash > 0.0:
+			on = not on
+		s = e
+
+
+## part of a level circle at height h (in walls): blade arcs, the cyclone's whirl
+func warn_arc(x: float, y: float, h: float, r: float, a0: float, sweep: float, col: Color, w: float) -> void:
+	var o := Vector3(x, _gy(x, y) + h * V3.WALL_H, y)
+	for i in 14:
+		var a := a0 + sweep * i / 14.0
+		var b := a0 + sweep * (i + 1) / 14.0
+		_strip(o + Vector3(cos(a), 0, sin(a)) * r, o + Vector3(cos(b), 0, sin(b)) * r, col, w)
+
+
+func warn_zap(pts: Array, a: float) -> void:
+	for n in pts.size() - 1:
+		var p := Vector3(pts[n].x, _gy(pts[n].x, pts[n].y) + 0.6 * V3.WALL_H, pts[n].y)
+		var q := Vector3(pts[n + 1].x, _gy(pts[n + 1].x, pts[n + 1].y) + 0.6 * V3.WALL_H, pts[n + 1].y)
+		var last := p
+		for i in 7:
+			var k := p.lerp(q, (i + 1) / 7.0)
+			if i < 6:
+				k += Vector3(randf_range(-0.13, 0.13), randf_range(-0.13, 0.13), randf_range(-0.13, 0.13))
+			_strip(last, k, Color(0.5, 0.88, 1, 0.5 * a), 5.0)
+			_strip(last, k, Color(1, 1, 1, a), 1.6)
+			last = k
+
+
+## over whoever a spotter has; your own is on the screen (yard_camera.hud)
+func warn_mark(x: float, y: float, col: Color) -> void:
+	if Vector2(x - sim.player.x, y - sim.player.y).length() < 0.3:
+		return
+	var p := Vector3(x, _gy(x, y) + 1.9 * V3.WALL_H, y)
+	var R: Vector3 = V.cam.global_basis.x * 0.1
+	var U: Vector3 = V.cam.global_basis.y * 0.14
+	_quad4(warn_v, p - U, p + R, p + U, p - R, col, col, col, col)
+
+
 # ---------------------------------------------------------------- on the ground
 
 ## a ring on the ground: centre, height, radius and half-width in tiles (from a table of unit circle points)
@@ -1013,7 +1145,7 @@ func _circle(n: int) -> PackedVector2Array:
 	return _circles[n]
 
 
-func _disc(x: float, y: float, gy: float, r: float, col: Color, n: int = 24, rz: float = -1.0) -> void:
+func _disc(x: float, y: float, gy: float, r: float, col: Color, n: int = 24, rz: float = -1.0, v: Array = []) -> void:
 	var ry := r if rz < 0 else rz
 	var fan = _fans.get(n)
 	if fan == null:
@@ -1022,7 +1154,7 @@ func _disc(x: float, y: float, gy: float, r: float, col: Color, n: int = 24, rz:
 		for i in n:
 			fan.append_array([Vector3.ZERO, Vector3(c[i].x, 0.0, c[i].y), Vector3(c[i + 1].x, 0.0, c[i + 1].y)])
 		_fans[n] = fan
-	_put(dec_v, Transform3D(Basis.from_scale(Vector3(r, 1.0, ry)), Vector3(x, gy, y)) * fan, col)
+	_put(dec_v if v.is_empty() else v, Transform3D(Basis.from_scale(Vector3(r, 1.0, ry)), Vector3(x, gy, y)) * fan, col)
 
 
 func _gy(x: float, y: float) -> float:

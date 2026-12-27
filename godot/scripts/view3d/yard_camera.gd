@@ -15,9 +15,13 @@ var cursor := Vector2.ZERO
 var saved := {}
 var ignore_motion := false
 
+## a match these views are for
+func suits(m) -> bool:
+	return not m.demo and m.net.mode == "solo" \
+		and (m.sim.map_id == "yard" or m.sim.understrip()) and not m.sim.is_frost() and m.sim.pvp() == ""
+
 func allowed(m) -> bool:
-	return m.v3.on and m.v3.visible and not m.demo and m.net.mode == "solo" \
-		and (m.sim.map_id == "yard" or m.sim.understrip()) and not m.sim.is_frost() and m.sim.pvp() == "" \
+	return m.v3.on and m.v3.visible and suits(m) \
 		and (mode == TACTICAL or underground == m.sim.understrip()) \
 		and not (is_instance_valid(m.us_shop) and m.us_shop.merchant>=0) \
 		and not m.menus.active() and not m.armory_open and not m.skills_open and not m.sim.game.paused \
@@ -79,17 +83,9 @@ func handle(m, e: InputEvent) -> bool:
 	return true
 
 func enter(m) -> void:
-	var v = m.v3
-	var cam: Camera3D = v.cam
-	var env: Environment = v.env
-	underground = m.sim.understrip()
-	saved = {"transform":cam.transform,"near":cam.near,"far":cam.far,"fov":cam.fov,
-		"size":cam.size,"shade":m.light_rect.visible,"bg":env.background_color,"fog":env.fog_enabled,"density":env.fog_density,
-		"color":env.fog_light_color,"fx":m.fx_layer.visible,"glow":m.glow_layer.visible,"panel":m.panel_layer.visible}
-	var aim: Vector2 = m.sim.player.aim
-	yaw = atan2(-aim.x,-aim.y)
-	pitch = -0.23
-	mode = SHOULDER
+	var layers := {"fx":m.fx_layer.visible,"glow":m.glow_layer.visible,"panel":m.panel_layer.visible}
+	look(m)
+	saved.merge(layers)
 	cursor = m.get_viewport().get_mouse_position()
 	old_mouse = Input.mouse_mode
 	m.fire_blocked = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -99,6 +95,21 @@ func enter(m) -> void:
 	m.glow_layer.hide()
 	m.panel_layer.hide()
 	m.queue_redraw()
+
+## the picture's side of it: the camera, the haze and the torch. V3Warm also goes through here and back (unlook)
+## while a match loads.
+func look(m) -> void:
+	var v = m.v3
+	var cam: Camera3D = v.cam
+	var env: Environment = v.env
+	underground = m.sim.understrip()
+	saved = {"transform":cam.transform,"near":cam.near,"far":cam.far,"fov":cam.fov,
+		"size":cam.size,"shade":m.light_rect.visible,"bg":env.background_color,"fog":env.fog_enabled,"density":env.fog_density,
+		"color":env.fog_light_color}
+	var aim: Vector2 = m.sim.player.aim
+	yaw = atan2(-aim.x,-aim.y)
+	pitch = -0.23
+	mode = SHOULDER
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	cam.near = 0.012
 	cam.far = 65.0
@@ -125,6 +136,17 @@ func enter(m) -> void:
 func leave(m) -> void:
 	if mode == TACTICAL:
 		return
+	unlook(m)
+	m.fire_blocked = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	m.fx_layer.visible = saved.fx
+	m.glow_layer.visible = saved.glow
+	m.panel_layer.visible = saved.panel
+	Input.mouse_mode = old_mouse
+	Input.warp_mouse(cursor)
+	m.queue_redraw()
+	m.ui_layer.queue_redraw()
+
+func unlook(m) -> void:
 	mode = TACTICAL
 	underground = false
 	m.light_rect.visible = saved.shade
@@ -132,7 +154,6 @@ func leave(m) -> void:
 		torch.hide()
 	if arms != null:
 		arms.hide()
-	m.fire_blocked = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	hide_self = false
 	var cam: Camera3D = m.v3.cam
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -146,13 +167,6 @@ func leave(m) -> void:
 	env.fog_enabled = saved.fog
 	env.fog_density = saved.density
 	env.fog_light_color = saved.color
-	m.fx_layer.visible = saved.fx
-	m.glow_layer.visible = saved.glow
-	m.panel_layer.visible = saved.panel
-	Input.mouse_mode = old_mouse
-	Input.warp_mouse(cursor)
-	m.queue_redraw()
-	m.ui_layer.queue_redraw()
 
 func aim(m) -> Vector2:
 	var forward := Vector2(-sin(yaw),-cos(yaw))
@@ -213,6 +227,12 @@ func hud(m, layer: CanvasItem) -> void:
 		if prompt!="":
 			layer.draw_string(ThemeDB.fallback_font,center+Vector2(-240,68),prompt,HORIZONTAL_ALIGNMENT_CENTER,480,18,gold)
 	layer.draw_string(ThemeDB.fallback_font,corner+Vector2(12,28),"HP  %d     %s     %s" % [ceili(p.hp),weapon,ammo],HORIZONTAL_ALIGNMENT_LEFT,-1,17,gold)
+	if p.get("markT",0.0)>0:   # a spotter has you: the mark that floats over you in the usual view
+		var red := Color("#ff4a3a")
+		var at := Vector2(center.x-46,center.y*.42)   # over the heads, clear of the aim
+		layer.draw_rect(Rect2(at-Vector2(18,18),Vector2(128,36)),Color(.04,.045,.035,.84))
+		layer.draw_colored_polygon(PackedVector2Array([at-Vector2(0,11),at+Vector2(8,0),at+Vector2(0,11),at-Vector2(8,0)]),red)
+		layer.draw_string(ThemeDB.fallback_font,at+Vector2(16,6),"SPOTTED",HORIZONTAL_ALIGNMENT_LEFT,-1,16,red)
 	for dir in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
 		layer.draw_line(center+dir*4,center+dir*11,Color.BLACK,4)
 		layer.draw_line(center+dir*4,center+dir*11,Color.WHITE,2)

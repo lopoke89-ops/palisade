@@ -53,6 +53,8 @@ func run() -> void:
 		check(W.done.has("enemy:" + id) and V.actors.pool.get("enemy:" + id, []).size() == 1, id + " is waiting off stage")
 	check(W.done.has("trail|neontube") and W.done.has("trail|std"), "the player's tracer and the raiders'")
 	check(W.done.has("kill|skull"), "the player's kill effect")
+	check(W.done.has("views|yard") and V.inspector.arms != null, "the first and third person views, hands and all")
+	check(V.inspector.mode == 0 and V.cam.projection == Camera3D.PROJECTION_ORTHOGONAL and not V.env.fog_enabled and not V.inspector.hide_self, "and the usual view is back")
 	check(V.fx.kills.is_empty() and V.fx.bullets.is_empty() and not V.fx.props.keys().any(func(k): return str(k).begins_with("warm_")), "nothing of it is left in the match")
 
 	# it may not touch the match: the same random numbers and the same sim after another go
@@ -63,6 +65,28 @@ func run() -> void:
 	var r := randi()
 	seed(5)
 	check(r == randi() and before == [s.rng.state, s.enemies.size(), s.bullets.size(), s.fires.size(), s.game.time, var_to_str(s.player.hp)], "the match and its random numbers are untouched")
+
+	# a boss's warning and a spotter's laser are drawn in those views too (main._paint_fx through V3Fx)
+	V.inspector.look(main)
+	var spot: Dictionary = s.spawn_boss("butcher")
+	V.fx.frame(0.0)
+	check(V.fx.warn.get_surface_count() == 0, "no warning before an attack")
+	spot.st = 2
+	spot.lx = s.player.x
+	spot.ly = s.player.y
+	V.fx.frame(0.0)
+	check(V.fx.warn.get_surface_count() == 1, "the Butcher's charge is marked on the ground")
+	s.enemies.clear()
+	spot = s.spawn_enemy_at("spotter", s.player.x + 3.0, s.player.y)
+	spot.st = 1
+	spot.lx = s.player.x
+	spot.ly = s.player.y
+	V.fx.frame(0.0)
+	check(V.fx.warn.get_surface_count() == 1, "a spotter's laser shows")
+	s.enemies.clear()
+	V.inspector.unlook(main)
+	V.fx.frame(0.0)
+	check(V.fx.warn.get_surface_count() == 0 and main.pen3 == null, "and all of it goes back to the canvas in the usual view")
 
 	# everyone comes on, dies and fades
 	var had := loaded()
