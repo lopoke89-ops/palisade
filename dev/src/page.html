@@ -50,14 +50,15 @@
 <div id="tbRcptM" class="tbModal" hidden role="dialog" aria-label="Last result"><div class="tbModalIn"><div class="tbModalHead"><b>LAST RESULT</b><button type="button" data-close>CLOSE</button></div><div id="tbRcptTxt"></div></div></div>
 <div id="tbRules" class="tbModal" hidden role="dialog" aria-label="House rules"><div class="tbModalIn"><div class="tbModalHead"><b>HOUSE RULES</b><button type="button" data-close>CLOSE</button></div><div id="tbRulesTxt"></div></div></div>
 <button type="button" id="casSitBtn" class="casSitBtn" hidden>SIT</button>
+<i id="moveRest" class="stickRest" aria-hidden="true"></i><i id="aimRest" class="stickRest" aria-hidden="true"></i>
 <div id="kit" hidden>
-  <button id="bmBtn" type="button" aria-pressed="true"><span id="bmLab">BUILD ON</span><kbd class="kc">B</kbd></button>
+  <button id="bmBtn" type="button" aria-pressed="true"><svg class="kitIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 19 14 8M8 5l4-3 9 9-4 4zM2 18l4 4"/></svg><span id="bmLab">BUILD ON</span><kbd class="kc">B</kbd></button>
   <div id="buildKit">
-  <div class="pieces"><button class="piece sel" id="pWall" type="button">WALL</button><button class="piece" id="pDoor" type="button">DOOR</button><kbd class="kc pk">F</kbd></div>
-  <button class="chip sel" data-m="0" id="c0" type="button"><span class="k">WOOD</span><kbd class="kc">1</kbd><span class="n" id="n0">0</span></button>
-  <button class="chip" data-m="1" id="c1" type="button"><span class="k">BRICK</span><kbd class="kc">2</kbd><span class="n" id="n1">0</span></button>
-  <button class="chip" data-m="2" id="c2" type="button"><span class="k">METAL</span><kbd class="kc">3</kbd><span class="n" id="n2">0</span></button>
-  <button id="buildBtn" type="button"><span id="buildAct">PLACE</span><span id="buildSub">WOOD · 4</span><kbd class="kc kb">SPACE</kbd></button>
+  <div class="pieces"><button class="piece sel" id="pWall" type="button"><svg class="kitIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 5h20v14H2zM2 12h20M12 5v7M7 12v7m10-7v7"/></svg>WALL</button><button class="piece" id="pDoor" type="button"><svg class="kitIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 21V3h16v18M8 21V6h9v15m-6-7h2"/></svg>DOOR</button><kbd class="kc pk">F</kbd></div>
+  <button class="chip sel" data-m="0" id="c0" type="button"><svg class="kitIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 8l13-5 5 4v8L8 21l-5-4zM3 8l5 5 13-6M8 13v8"/></svg><svg class="kitLock" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v4"/></svg><span class="k">WOOD</span><kbd class="kc">1</kbd><span class="n" id="n0">0</span></button>
+  <button class="chip" data-m="1" id="c1" type="button"><svg class="kitIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 8l13-5 7 5v8L9 21l-7-5zM2 8l7 5 13-5M9 13v8"/></svg><svg class="kitLock" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v4"/></svg><span class="k">BRICK</span><kbd class="kc">2</kbd><span class="n" id="n1">0</span></button>
+  <button class="chip" data-m="2" id="c2" type="button"><svg class="kitIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 4h18v4h-6v8h6v4H3v-4h6V8H3z"/></svg><svg class="kitLock" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v4"/></svg><span class="k">METAL</span><kbd class="kc">3</kbd><span class="n" id="n2">0</span></button>
+  <button id="buildBtn" type="button"><svg class="kitIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 10V3h7M14 3h7v7M3 14v7h7m4 0h7v-7M7 12h10M12 7v10"/></svg><span id="buildAct">PLACE</span><span id="buildSub">WOOD · 4</span><kbd class="kc kb">SPACE</kbd></button>
   </div>
   <div id="usCard" hidden role="status" aria-live="polite"><small id="usCardEy">THE LIFT</small><b id="usCardT"></b><div id="usCardS"></div><i id="usCardN"></i></div>
   <div id="usKit" hidden><button id="usDrink" type="button"><span>DRINK</span><kbd class="kc">C</kbd><b id="usDrinkN">3</b></button><button id="usUse" type="button"><span id="usItemLab">BARRICADE</span><kbd class="kc">SPACE</kbd><b id="usItemN">0</b></button><button id="usSwap" type="button"><span id="usOtherLab">FLARE</span><kbd class="kc">F</kbd><b id="usOtherN">0</b></button><button id="usWpn" type="button" hidden><span id="usWpnLab">GUN</span><kbd class="kc">1 2</kbd><b id="usWpnN">∞</b></button></div>
@@ -204,7 +205,7 @@
         </div>
       </details>
       <p class="foot" id="xboxNote" hidden>ON XBOX: hold the <b>MENU</b> button, choose <b>Use game controls</b>, then press any button. Hold <b>VIEW</b> for full screen.</p>
-      <p class="foot">v0.12.7 · phone, desktop and controller · online co-op and PvP for up to six</p>
+      <p class="foot">v0.12.8 · phone, desktop and controller · online co-op and PvP for up to six</p>
     </section>
 
     <section class="page" id="pg-classes" hidden>

@@ -1,0 +1,126 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PALISADE · Phone HUD studies</title>
+<style>
+@font-face{font-family:stencil;src:url('../../big-shoulders-stencil-display-800.woff2')}@font-face{font-family:plex;src:url('../../ibm-plex-mono-600.woff2')}
+*{box-sizing:border-box}body{background:#111416;color:#f6ebd0;margin:24px auto;padding:0 16px;max-width:1140px;font:14px/1.45 plex,monospace}h1,h2{font:32px stencil;letter-spacing:1px;margin:8px 0}h2{font-size:24px}strong,a{color:#ffc646}p{max-width:900px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}button,select{background:#202529;color:inherit;border:1px solid #64675d;padding:10px;font:inherit;cursor:pointer}button.active,.gold{background:#ffc546!important;color:#211f17!important}main{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start}article{max-width:100%}.frame{overflow:auto;max-width:100%;border:1px solid #535754}
+.scene{position:relative;width:852px;height:393px;isolation:isolate;overflow:hidden;background:#242522;line-height:1.12}.port{width:393px;height:852px}
+.scene>*{position:absolute;display:flex;align-items:center;justify-content:center;gap:6px}canvas{inset:0;z-index:-1}
+.plate,.btn,.combat,.health,.msg,.map{background:#161715ed;color:#fff3d6;border:1px solid #817765;box-shadow:0 2px 5px #0005}
+.btn,.combat{flex-direction:column;font:14px/1 stencil;letter-spacing:.4px;gap:2px}
+.plate{border-left:4px solid #f8b33d;display:grid;grid-template-columns:1fr auto;padding:6px 9px}
+.plate b{font:20px/1 stencil;color:#ffc044}.plate small{font-size:12px}.life{display:block;background:#e3b943;height:5px}
+.combat,.stick{border-radius:50%}.combat{border:2px solid #cbbd99;box-shadow:0 0 0 3px #151410b0}
+svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.badge{position:absolute;right:0;top:0;padding:2px 5px;font:14px plex;color:#181411;background:#ffc646;border-radius:4px}
+.stick{border:2px solid #fff1bd75;background:radial-gradient(circle,#1c1c1ba8 0 28%,#e5dcc377 29% 31%,#17181960 32% 65%,#19171894 66%);font:16px stencil;text-shadow:1px 2px 2px #000}
+.msg{padding:5px 8px;border-left:4px solid #efbf55;text-align:center;font-size:14px}.danger{border-color:#fa6745;border-bottom-width:5px;background:#351812f5}
+.health{font-size:14px;border-bottom:4px solid #9acc85}
+.muted{color:#ada99c;background:#232422ed}.green{color:#abe88a}.map{background:repeating-linear-gradient(44deg,#594e38 0 5px,#252927 6px 14px);color:#ffd053;font-size:23px}
+.b .combat,.b .btn{border-radius:5px;background:#182327f5;border:1px solid #b7af92;border-bottom:4px solid #f0b938}
+.b .plate{background:#142128f5;border-color:#ffbf4a}.b .stick{border-style:dashed}
+.safe{border:1px dashed #77e2f4;pointer-events:none;display:none!important}.guide .safe{display:flex!important}
+</style>
+<strong>PALISADE &nbsp; / &nbsp; PHONE HUD &nbsp; 01</strong><h1>Two thumbs, clear sightline</h1>
+<p>Compare five match moments in both orientations. These are layout studies with illustrated playfields. The controls inside each frame are static.</p>
+<nav><select aria-label="Scene"><option>Yard · Build</option><option>Yard · Boss raid</option><option>City Black Out</option><option>The Understrip</option><option>Multiplayer · Chat</option></select>
+<button class="active">852 × 393</button><button>393 × 852</button><button>Show safe zones</button></nav>
+<main></main>
+<p><strong>Recommendation · A</strong> keeps the combat arc separate from the aim stick, with the boss callout in a single central slot. B moves status into a compact command strip and uses square action keys for players who prefer a more regular thumb path.</p>
+<p>Yellow marks the primary action, green marks recovery and red marks danger. The cyan guide shows safe insets and a 90 px radius around the soldier. Empty slots stay reserved. Scroll within a frame on narrow screens.</p>
+<script>
+const paths={
+pause:'M8 4v16M16 4v16',chat:'M3 4h18v13H9l-5 4v-4H3z M7 9h10M7 13h6',
+roll:'M5 18a9 9 0 1 1 14-2M2 12l3 6 6-3M9 9l6 6m-6 0 6-6',
+grenade:'M8 7h8l3 6-1 5-4 3H9l-4-4v-5zM9 7V3h7l5 4M6 13h12m-7-5v12',
+rocket:'M5 13l8-9 8-1-1 8-9 8-6-6zm6-6H5l-3 5 4 1m5 5 1 4 5-3v-6M3 21l4-4m6-9 3 3',
+use:'M4 11l4 2V5a2 2 0 0 1 4 0v6l7-1 2 4-4 7H9z',
+wall:'M2 5h20v14H2zM2 12h20M8 5v7m8 0v7',
+wood:'M3 7h18v4H3zm0 7h18v4H3zM7 7v4m9 3v4',
+lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4m-4 4v2',
+place:'M3 12l6 6L21 5',drink:'M7 3h10v4H7zM8 7l-3 4v10h14V11l-3-4M12 11v6m-3-3h6',
+flare:'M8 21l4-9 4 2-4 8zM15 9l2-6m-5 5L9 4m9 7 4-1',
+weapon:'M2 7h20v5H11l-3 7H4l2-7H2z',follow:'M4 9l8-5 8 5m-16 7 8-5 8 5',
+build:'M2 7l5-4h9l5 4-3 3-3-2h-2v13H9V8H7l-2 2z'}
+function art(c,m){
+ const g=c.getContext('2d'),x=c.width/2,y=c.height/2
+ g.translate(x,y)
+ const poly=(p,f)=>{g.fillStyle=f;g.beginPath();p.forEach(([u,v])=>g.lineTo(u,v));g.closePath();g.fill();g.strokeStyle='#13181965';g.stroke()}
+ function box(u,v,w,d,h,f){const l=[u-w,v],t=[u,v-d],r=[u+w,v],b=[u,v+d],up=([p,q])=>[p,q-h]
+ poly([l,b,up(b),up(l)],'#59402f');poly([b,r,up(r),up(b)],'#362f28');poly([l,t,r,b].map(up),f)}
+ for(let j=-18;j<=18;j++)for(let i=-18;i<=18;i++){
+ let u=40*(i-j),v=20*(i+j)
+ let col=m==3?'#343b41':m==2?'#48494a':'#524635'
+ poly([[u-40,v],[u,v-20],[u+40,v],[u,v+20]],col)
+ if((i*11+j*7)%9==0&&Math.abs(u)+Math.abs(v)>145)box(u,v,31,15,28,m==3?'#394a56':'#906640')
+ }
+ for(let i=-6;i<=6;i++){box(42*i,-123+21*i,38,19,29,m==3?'#387588':'#85513a')}
+ box(-82,4,32,16,39,'#8e9758')
+ for(let [u,v] of [[88,38],[128,18],[-123,80]])box(u,v,26,13,22,'#b18953')
+ function unit(u,v,f){
+ g.fillStyle='#0006';g.beginPath();g.ellipse(u+5,v+15,17,6,0,0,7);g.fill()
+ g.fillStyle='#201f1c';g.fillRect(u-7,v,6,17);g.fillRect(u+3,v,6,17)
+ g.fillStyle=f;g.fillRect(u-9,v-10,18,19);g.fillStyle='#d29970';g.fillRect(u-6,v-19,13,10)
+ g.fillStyle='#252c29';g.fillRect(u-8,v-24,17,8);g.fillRect(u+4,v-6,23,5)
+ }
+ if(m==1||m==4)for(let j=0;j<4;j++)unit(72+j*28,-55+j*13,'#9c4433')
+ unit(0,0,'#d4b05e')
+ const shade=g.createRadialGradient(0,0,48,0,0,425);shade.addColorStop(0,'#0000');shade.addColorStop(1,'#020609ad');g.fillStyle=shade;g.fillRect(-x,-y,2*x,2*y)
+}
+const [land,vert,guide]=document.querySelectorAll('button'),select=document.querySelector('select'),main=document.querySelector('main')
+let port=false
+function draw(){
+ main.innerHTML=''
+ const m=select.selectedIndex,us=m===3,build=m===0,city=m===2,crew=m===4
+ for(const B of [false,true]){
+ const w=port?393:852,h=port?852:393,cx=w/2,cy=h/2,left=port?14:64,right=port?379:788,top=port?54:8
+ const article=document.createElement('article')
+ article.innerHTML='<h2>'+(B?'B / Command strip':'A / Thumb arc')+'</h2><div class="frame"><div class="scene '+(port?'port ':'')+(B?'b':'')+'"><canvas width="'+w+'" height="'+h+'"></canvas></div></div>'
+ main.append(article)
+ const root=article.querySelector('.scene')
+ art(root.firstChild,m)
+ function item(cl,x,y,width,height,html){
+ const e=document.createElement('div')
+ e.className=cl;e.style.cssText='left:'+x+'px;top:'+y+'px;width:'+width+'px;height:'+height+'px'
+ e.innerHTML=html;root.append(e);return e}
+ const icon=name=>'<svg viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'
+ function button(cl,x,y,s,name,txt,badge=''){
+ item(cl,x-s/2,y-s/2,s,s,icon(name)+txt+(badge?'<span class="badge">'+badge+'</span>':''))}
+ const phase=us?'TUNNELS 1':city?'BLACK OUT':build?'BUILD':'RAID 3/5'
+ const meta=us?'3 LIVES':build?'0:39':'12 LEFT'
+ const card=item('plate',left,top,B&&!port?209:180,62,'<b>'+phase+'</b><span>'+meta+'</span><small>'+(us?'LIFT  82 m':'CORE  460')+'</small><small>◆ 24</small>')
+ if(B){card.style.borderLeftWidth="0";card.style.borderTop="3px solid #ffbd4a"}
+ if(!us)card.style.borderBottom='4px solid #e7bb4c'
+ if(build)item('btn gold',left,top+68,122,44,'START RAID')
+ if(!us&&!crew)item('btn',left,top+(build?118:68),122,44,'DELGADO · FOLLOW')
+ button('btn',right-22,top+22,44,'pause','')
+ if(crew)button('btn',right-72,top+22,44,'chat','')
+ if(city)item('map',right-124,top,74,74,'◇ ↗')
+ const msg=['GATHER WOOD BY THE STACK','BUTCHER   ▰▰▰▰▱   DODGE CHARGE','DEFEND THE POWER STATION','REACH THE LIFT','MIRA  /  Holding east gate'][m]
+ let msgY=port?top+188:top
+ let msgWidth=port?340:B?282:322
+ item('msg'+(m===1?' danger':''),cx-msgWidth/2,msgY,msgWidth,42,msg)
+ const stickY=port?743:292,aim=port?213:640
+ item('stick',port?20:79,stickY-55,110,110,'MOVE')
+ item('stick',aim-55,stickY-55,110,110,'AIM')
+ const rx=port?346:755,ry=port?775:334
+ button('combat',rx,ry,60,'roll','ROLL')
+ button('combat',rx-(B?0:6),ry-68,56,'grenade','NADE','2')
+ button('combat',rx-(B?0:19),ry-134,56,'rocket','ROCKET','5')
+ if(build||us)button('combat',rx-(B?66:87),ry-(port?130:148),56,'use',us?'USE':'ARMORY')
+ let stripY=port?553:315
+ let hpY=port?518:287
+ item('health',cx-85,hpY,170,26,'♥ 115  /  ▮ 24 · 72')
+ if(!us)button('btn'+(build?' gold':''),port?40:218,port?579:340,48,'build','KIT')
+ let entries=us?[['drink','DRINK 3','green'],['wall','BARRIER','muted'],['flare','FLARE','muted'],['weapon','RIFLE','']]:
+ [['wall','WALL',''],['wood','WOOD 24',''],['lock','BRICK R2','muted'],['lock','METAL R4','muted'],['place','PLACE 4','gold']]
+ if(build||us){
+ const start=port?(us?18:71):248,step=port?(us?90:62):(us?80:65)
+ entries.forEach(([ic,label,cl],i)=>item('btn '+cl,start+step*i,stripY,step-4,50,icon(ic)+label))}
+ item('safe',port?8:59,port?48:0,port?377:734,port?770:372,'')
+ item('safe',cx-90,cy-90,180,180,'').style.borderRadius='50%'
+ }}
+select.onchange=draw
+land.onclick=()=>{port=false;land.classList.add('active');vert.classList.remove('active');draw()}
+vert.onclick=()=>{port=true;vert.classList.add('active');land.classList.remove('active');draw()}
+guide.onclick=()=>{guide.classList.toggle('active');main.classList.toggle('guide')}
+draw()
+</script></html>

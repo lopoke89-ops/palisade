@@ -1,5 +1,11 @@
 # PALISADE project status
 
+## v0.12.8 · Phone combat and building (December 27, 2026)
+
+- Fixed combat positions, contextual interaction, thumbstick guides and a folding build strip on phones. Tap the piece to switch wall and door. Tap BUILD during a raid to reopen the strip.
+- The upper HUD and tips are still due for their own pass. Real-device testing is pending.
+- Protocol stays `yard-31`. No server or save format changes.
+
 ## v0.12.7: web and desktop players in one room, both ways (December 27, 2026)
 
 Protocol stays `yard-31`, no server change. The desktop half is on `codex/graphics-overhaul`.

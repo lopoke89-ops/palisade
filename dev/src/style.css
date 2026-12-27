@@ -1250,3 +1250,105 @@ body.desk #top .phase>#phaseNote{min-height:1.35em;line-height:1.35em}
 .pkrow{display:grid;grid-template-columns:repeat(13,1fr);gap:2px;max-width:360px;margin:4px auto}.pkrow b{font-family:var(--mono);font-size:9px;text-align:center;padding:3px 0;border-radius:3px;color:#17140f}
 .pkrow b.hi{background:#ff4a6a}.pkrow b.md{background:#ffb43a}.pkrow b.lo{background:#4aff9a}.pkrow b.bl{background:#3a8aff;color:#fff}.pkrow b.hit{outline:2px solid #fff;transform:scale(1.15)}
 @media (prefers-reduced-motion:reduce){.slreel.spin .sy{filter:none}}
+
+/* Phone combat, command strip B. Rest markers use the canvas coordinate space.
+*/
+.commandIcon,.stickRest{display:none}
+body.phoneCombat{
+  --edge-r:max(12px,env(safe-area-inset-right,0px));
+  --edge-l:max(12px,env(safe-area-inset-left,0px));
+  --edge-b:env(safe-area-inset-bottom,0px);
+  --roll-r:calc(var(--edge-r) + 8px);
+  --roll-b:calc(var(--edge-b) + 9px);
+  --step:clamp(60px,17vh,67px);
+  --aim-r:calc(var(--roll-r) + 145px);
+  --stick-b:calc(var(--roll-b) + 72px);
+  --move-l:calc(var(--edge-l) + 75px)
+}
+body.phoneCombat .stickRest{display:block;position:fixed;visibility:hidden;pointer-events:none;bottom:var(--stick-b);width:0;height:0}
+#moveRest{left:var(--move-l)}#aimRest{right:var(--aim-r)}
+body.phoneCombat #kit{right:var(--aim-r);left:var(--move-l);bottom:calc(var(--edge-b) + 6px);width:auto;display:flex;justify-content:center;align-items:center;gap:4px;pointer-events:none}
+body.phoneCombat #kit button{pointer-events:auto}
+body.phoneCombat #usKit{display:flex;gap:3px}
+body.phoneCombat #kit #usKit button{width:clamp(46px,8vw,68px);height:44px;padding:0 2px;display:flex;flex-direction:column;justify-content:center;font-size:11px;letter-spacing:0}
+body.phoneCombat #kit :is(#rollBtn,#nadeBtn,#abBtn,#sprBtn,#armBtn),body.phoneCombat #casSitBtn{
+  --ink:var(--bone);position:fixed;bottom:calc(var(--roll-b) + 2px + 2 * var(--step));right:calc(var(--roll-r) + 2px);
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  min-width:0;width:56px;height:56px;padding:0;gap:1px;transform:none;left:auto;
+  color:var(--ink);background:rgba(18,24,25,.92);border:2px solid var(--ink);box-shadow:0 3px 0 #0008;
+  font:900 12px/1 var(--stencil);letter-spacing:.035em;touch-action:none;animation:none
+}
+body.phoneCombat #kit #rollBtn{bottom:var(--roll-b);right:var(--roll-r);width:60px;height:60px;background:#dfb244;color:#17140f;--ink:#ffe293}
+body.phoneCombat #kit #nadeBtn{bottom:calc(var(--roll-b) + 2px + var(--step));--ink:#f69a6b}
+body.phoneCombat #kit #abBtn,body.phoneCombat #kit #sprBtn{--ink:#9fdadb}
+body.phoneCombat #kit #armBtn,body.phoneCombat #casSitBtn{right:calc(var(--roll-r) + 68px);--ink:var(--warn)}
+body.phoneCombat .commandIcon{display:block;width:26px;height:26px;pointer-events:none}
+body.phoneCombat #kit button .commandIcon~b{position:absolute;right:-4px;top:-4px;background:#181813;color:#fff3d4;font:700 12px/17px var(--mono);min-width:18px;border:1px solid var(--ink);padding:0 2px}
+body.phoneCombat #kit button .commandIcon~b.quiet{display:none}
+body.phoneCombat #kit button.empty{opacity:.65}
+body.phoneCombat #kit button:has(.commandIcon):active{filter:brightness(1.45)}
+body.phoneCombat #kit .commandIcon .meter{stroke-dasharray:var(--ready,0) 100;stroke:currentColor;stroke-width:2.5;fill:none}
+body.phoneCombat #usCard{position:fixed;left:var(--edge-l);top:calc(env(safe-area-inset-top,0px) + 78px);width:136px}
+@media (orientation:portrait){
+  body.phoneCombat{--roll-r:calc(var(--edge-r) + 5px);--roll-b:calc(var(--edge-b) + 13px);--aim-r:calc(var(--roll-r) + 163px);--move-l:calc(var(--edge-l) + 63px);--stick-b:calc(var(--roll-b) + 62px)}
+  body.phoneCombat #kit{left:var(--edge-l);right:var(--edge-r);bottom:calc(var(--roll-b) + 213px)}
+}
+@media (max-width:720px) and (orientation:landscape){
+  body.phoneCombat{--move-l:calc(var(--edge-l) + 56px);--aim-r:calc(var(--roll-r) + 119px)}
+}
+@media (max-width:375px) and (orientation:portrait){
+  body.phoneCombat{--aim-r:calc(var(--roll-r) + 129px);--move-l:calc(var(--edge-l) + 49px)}
+}
+
+body.phoneCombat #kit.nobuild #buildKit{display:none}
+body.phoneCombat #kit #usKit button{min-width:56px;gap:1px;letter-spacing:0}
+body.phoneCombat #kit #usUse{min-width:70px}
+@media (orientation:portrait) and (max-height:745px){
+  body.phoneCombat #kit{right:calc(var(--roll-r) + 135px);bottom:calc(var(--roll-b) + 134px)}
+  body.phoneCombat #usKit{display:grid;grid-template-columns:repeat(2,1fr)}
+}
+
+/* Building stays anchored to the left end even with the drawer folded. */
+.kitIcon,.kitLock{display:none}
+body.phoneCombat #kit.phoneBuild{
+  --tile:clamp(44px,calc((100vw - var(--move-l) - var(--aim-r) - 130px)/6),58px);
+  --gap:3px;
+  width:calc(6 * var(--tile) + 5 * var(--gap));margin:auto;gap:var(--gap);justify-content:flex-start
+}
+body.phoneCombat #kit.phoneBuild:not(.nobuild) #buildKit{display:flex;gap:var(--gap)}
+body.phoneCombat #kit.phoneBuild .pieces{display:block;position:static}
+body.phoneCombat #kit.phoneBuild #buildKit .piece:not(.sel){display:none}
+body.phoneCombat #kit.phoneBuild :is(#bmBtn,.piece,.chip,#buildBtn){
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  flex:none;width:var(--tile);height:52px;padding:0;line-height:1;
+  color:var(--bone);font:900 12px/1 var(--stencil);letter-spacing:.02em;
+  border:1px solid #827665;background:rgba(25,24,20,.94);box-shadow:0 2px #0007;touch-action:none
+}
+body.phoneCombat #kit.phoneBuild .kitIcon,body.phoneCombat #kit.phoneBuild .locked .kitLock{display:block;width:21px;height:21px;pointer-events:none}
+body.phoneCombat #kit.phoneBuild .locked .kitIcon{display:none}
+body.phoneCombat #kit.phoneBuild .chip.locked{opacity:1;color:#b9b5aa;background:#1b1c1cee;border-color:#55544e}
+body.phoneCombat #kit.phoneBuild .chip.sel{border-color:var(--warn);background:#47361b;box-shadow:inset 0 -3px var(--warn)}
+body.phoneCombat #kit.phoneBuild .chip .k{font-size:12px}
+body.phoneCombat #kit.phoneBuild .chip .n{font:700 12px/1 var(--mono);color:inherit}
+body.phoneCombat #kit.phoneBuild .chip :is(.kitIcon,.kitLock){height:17px}
+body.phoneCombat #kit.phoneBuild #bmBtn{color:var(--warn);border-color:var(--warn)}
+body.phoneCombat #kit.phoneBuild #bmBtn.off{background:#1e201dd9;border-style:dashed}
+body.phoneCombat #kit.phoneBuild #buildBtn{color:#1c170f;background:var(--warn);border-color:var(--warn)}
+body.phoneCombat #kit.phoneBuild #buildBtn.no{background:#403b32;color:#e3d7bf;border-color:#908574}
+body.phoneCombat #kit.phoneBuild #buildAct{font-size:12px;letter-spacing:0}
+body.phoneCombat #kit.phoneBuild #buildSub{font:800 12px/1 var(--stencil);white-space:nowrap}
+body.phoneCombat #kit.phoneBuild #buildBtn .kitIcon{height:18px}
+body.phoneCombat #kit.phoneBuild button:active{filter:brightness(1.4)}
+@media (orientation:portrait){
+ body.phoneCombat #kit.phoneBuild{--tile:clamp(44px,calc((100vw - var(--edge-l) - var(--edge-r) - 15px)/6),60px)}
+}
+@media (orientation:portrait) and (max-height:745px){
+ body.phoneCombat #kit.phoneBuild{--tile:clamp(44px,calc((100vw - var(--edge-l) - var(--roll-r) - 148px)/4),53px);width:calc(4 * var(--tile) + 9px);bottom:calc(var(--roll-b) + 125px);height:95px;align-items:flex-start}
+ body.phoneCombat #kit.phoneBuild :is(#bmBtn,.piece,.chip,#buildBtn){height:46px;gap:1px}
+ body.phoneCombat #kit.phoneBuild:not(.nobuild) #buildKit{display:grid;grid-template-columns:repeat(3,var(--tile))}
+ body.phoneCombat #kit.phoneBuild #buildBtn{grid-column:2/4;width:auto}
+}
+@media (orientation:landscape) and (max-width:720px){
+ body.phoneCombat #kit.phoneBuild{--gap:1px;bottom:var(--edge-b)}
+ body.phoneCombat #kit.phoneBuild :is(#bmBtn,.piece,.chip,#buildBtn){height:46px;gap:1px}
+}

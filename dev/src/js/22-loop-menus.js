@@ -36,6 +36,7 @@ function frame(now){
   if(!skip&&!bgUp)render(sdt);musicTick();
   if(demo&&game.phase==='over'){demoT+=dt;if(demoT>4)startDemo()}
   const on=playing();
+  cls(document.body,'phoneCombat',on&&phoneCombat());
   if(on&&!game.paused)hud(dt);else if(!game.paused)toastTick(dt);
   hid($('top'),!on);hid($('kit'),!on||casino());if(!on)hid($('respawnJobs'),true);hid($('chat'),!on||NET.mode==='solo');hid($('chatBtn'),NET.mode==='solo');if(!on&&chatOpen())closeChat();hid($('keys'),touchMode||!on);cls(document.body,'desk',!touchMode);hid($('tip'),!on||!$('tipText').textContent);
   fpsN++;fpsT+=now-(frame.prev||now);frame.prev=now;

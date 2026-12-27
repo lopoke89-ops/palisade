@@ -421,7 +421,7 @@ function render(dt){
   for(const f of fallen)ritem(f.x+f.y-.05,itemFallen,f);
   if(qm.alive)ritem(qm.x+qm.y,itemQM,qm);else if(!qm.gone)ritem(qm.x+qm.y,itemQMDown,qm);
   if(!demo)for(const o of players.values())if(o.alive||o.downed)ritem(o.x+o.y,itemPlayer,o);
-  if(playing()&&p.alive&&cfg.build&&game.pvp!=='ffa'&&!casino()&&!understrip()){const t=buildTarget(p,game.sel,game.piece==='door');ritem(t.i+t.j+1.05,drawGhost,t)}
+  if(playing()&&p.alive&&cfg.build&&(!phoneCombat()||phoneStripOpen())&&game.pvp!=='ffa'&&!casino()&&!understrip()){const t=buildTarget(p,game.sel,game.piece==='door');ritem(t.i+t.j+1.05,drawGhost,t)}
   const O=RI.o;O.length=RI.n;for(let k=0;k<RI.n;k++)O[k]=k;O.sort(byDepth);
   for(let q=0;q<RI.n;q++){const k=O[q];RI.f[k](RI.a[k],RI.b[k])}
   RI.a.fill(null,0,RI.n);PM('bullets');
@@ -462,7 +462,11 @@ function render(dt){
       if(s.id!==null){g.strokeStyle='rgba(220,210,186,.35)';g.lineWidth=2;g.beginPath();g.arc(s.ox,s.oy,SR,0,Math.PI*2);g.stroke();
         g.strokeStyle='rgba(226,180,54,.25)';g.beginPath();g.arc(s.ox,s.oy,SR*.5,0,Math.PI*2);g.stroke();
         g.fillStyle=s===stickAim&&s.mag>.5?'rgba(226,180,54,.8)':'rgba(220,210,186,.55)';g.beginPath();g.arc(s.ox+s.vx*SR,s.oy+s.vy*SR,20,0,Math.PI*2);g.fill()}
-      else if(game.wave===0&&game.time<25){const x=s===stickMove?W*.2:W*.6,y=H-100;g.strokeStyle='rgba(220,210,186,.18)';g.lineWidth=2;g.beginPath();g.arc(x,y,SR*.8,0,Math.PI*2);g.stroke();
+      else if(phoneCombat()||game.wave===0&&game.time<25){
+        const guide=phoneCombat()?stickGuide(s):null;
+        const x=guide?guide.left:s===stickMove?W*.2:W*.6,y=guide?guide.top:H-100;
+        if(guide&&!x)continue;
+        g.strokeStyle='rgba(220,210,186,.18)';g.lineWidth=2;g.beginPath();g.arc(x,y,guide?SR:SR*.8,0,Math.PI*2);g.stroke();
         g.font='600 11px "IBM Plex Mono", monospace';g.textAlign='center';g.fillStyle='rgba(220,210,186,.45)';g.fillText(lab,x,y+4)}
     }
   }

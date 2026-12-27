@@ -175,14 +175,27 @@ function hud(dt){
   }
   cls($('pWall'),'sel',game.piece==='wall');cls($('pDoor'),'sel',game.piece==='door');
   const US1=understrip();hid($('usKit'),!US1);if(US1)usKitHud(p);else $('usCard').hidden=true;
-  cls($('kit'),'nobuild',!cfg.build||PV==='ffa'||US1);hid($('bmBtn'),PV==='ffa'||US1);txt($('bmLab'),cfg.build?'BUILD ON':'BUILD OFF');cls($('bmBtn'),'off',!cfg.build);
+  const mobileKit=phoneCombat()&&!US1&&PV!=='ffa',expanded=mobileKit?phoneStripOpen():cfg.build;
+  cls($('kit'),'nobuild',!expanded||PV==='ffa'||US1);
+  cls($('kit'),'phoneBuild',mobileKit);
+  const kitButton=$('bmBtn');
+  hid(kitButton,PV==='ffa'||US1);
+  txt($('bmLab'),mobileKit?'BUILD':cfg.build?'BUILD ON':'BUILD OFF');
+  cls(kitButton,'off',!expanded);
+  if(kitButton.getAttribute('aria-pressed')!==String(expanded))kitButton.setAttribute('aria-pressed',String(expanded));
   if(cfg.build&&PV!=='ffa'&&!US1){const t=buildTarget(p,game.sel,game.piece==='door'),b=$('buildBtn');
-    txt($('buildAct'),t.ok?t.act:(t.act==='SOLID'?'SOLID':'BUILD'));
-    txt($('buildSub'),t.ok?`${MAT[t.mat].name} · ${t.cost}`:t.reason);cls(b,'no',!t.ok)}
+    txt($('buildAct'),t.ok?(mobileKit&&t.act==='DOOR'?'PLACE':t.act):(t.act==='SOLID'?'SOLID':mobileKit?'BLOCKED':'BUILD'));
+    const sub=t.ok?MAT[t.mat].name+' · '+t.cost:t.reason;
+    txt($('buildSub'),mobileKit&&!t.ok&&!sub.startsWith('Need ')?'':sub);
+    if(mobileKit&&b.title!==sub)b.title=sub;
+    if(!mobileKit&&b.title)b.removeAttribute('title');
+    cls(b,'no',!t.ok)}
   txt($('salN'),String(p.sal|0));
-  const ab=$('armBtn'),shopPhase=shopOpen(p);hid(ab,!shopPhase);
+  const phone=phoneCombat(),ab=$('armBtn'),shopPhase=shopOpen(p);
+  const use=phone&&shopPhase?(US1?(usLootAt(p)?'TAKE':usUseHere(p)):nearStake(p)?'ARMORY':''):'';
+  hid(ab,phone?!use:!shopPhase);
   if(shopPhase){const near=nearStake(p),afford=UPG.some(U=>p.up[U.k]<ARM_MAX&&p.sal>=U.cost[p.up[U.k]])||!game.pvp&&((game.dellLv|0)<ARM_MAX&&p.sal>=DELL_UP.cost[game.dellLv|0]||ammoMode()&&p.sal>=(p.ammoEq.some(Boolean)?75:150));
-    if(US1){const u=usUseHere(p);txt($('armLab'),u||'USE');cls(ab,'far',!u);cls(ab,'pulse',u==='TRADE'&&afford)}else{txt($('armLab'),'ARMORY');cls(ab,'far',!near);cls(ab,'pulse',near&&afford)}}
+    if(US1){const u=phone?use:usUseHere(p);txt($('armLab'),u||'USE');cls(ab,'far',!u);cls(ab,'pulse',u==='TRADE'&&afford)}else{txt($('armLab'),'ARMORY');cls(ab,'far',!near);cls(ab,'pulse',near&&afford)}}
   keyBar();
   if(!$('armory').hidden&&armorySig(p)!==armSig)renderArmory()
   txt($('nadeN'),String(p.nades));cls($('nadeBtn'),'empty',p.nades<=0);
@@ -191,5 +204,15 @@ function hud(dt){
     txt($('abN'),snipe?(a>0?Math.ceil(a/10)+'s':a<0?(-a)+'s':'READY'):String(Math.max(0,a)));cls(abb,'on',snipe&&a>0);cls(abb,'empty',snipe?a<0:a<=0)}
   {const rb=$('rollBtn'),on=rolling(p),cd=p.dgCd||0;hid(rb,casino());txt($('rollN'),on?'GO':cd>0?Math.ceil(cd)+'s':'READY');cls(rb,'on',on);cls(rb,'empty',!on&&cd>0)}   // v0.11.0
   const sb=$('sprBtn');hid(sb,!p.C.sprint);if(p.C.sprint){const on=p.sprT>0,cd=p.sprCd||0;txt($('sprN'),on?'GO':cd>0?Math.ceil(cd)+'s':'READY');cls(sb,'on',on);cls(sb,'empty',!on&&cd>0)}
+  if(phone){
+    commandIcon('roll','ROLL',p.dgCd,US1?US.rollCd-(usHas(p,'p_backstep')?.5:0):ROLL.cd);
+    commandIcon('nade','NADE',p.ncd,p.C.nadeCd*(p.perk||PERK0).reload*(hasMod('frenzy')?.5:1));
+    if(hasAb){
+      if(p.cls==='sniper')commandIcon('ab','STEALTH',-p.ab,ABIL.stealth.cd);
+      else commandIcon('ab','ROCKET',p.rkCd,ABIL.rocket.cd);
+    }
+    if(p.C.sprint)commandIcon('spr','SPRINT',p.sprCd,SPRINT.dur+SPRINT.cd-.4*((p.perk||PERK0).stride|0));
+    if(use)commandIcon('arm',use);
+  }
 }
 
