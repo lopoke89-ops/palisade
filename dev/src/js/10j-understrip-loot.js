@@ -152,7 +152,7 @@ function usDrawLoot(l){const c=iso(l.x,l.y),lb=usLootLabel(l),b=Math.sin(game.ti
   else if(l.kind==='relic'){g.beginPath();g.moveTo(c[0],c[1]-11*u+b);g.lineTo(c[0]+5*u,c[1]-6*u+b);g.lineTo(c[0],c[1]-1*u+b);g.lineTo(c[0]-5*u,c[1]-6*u+b);g.closePath();g.fill()}
   else g.fillRect(c[0]-4*u,c[1]-8*u+b,8*u,6*u)}
 // the label over loot you're standing at, and the E to take it
-function usLootPrompt(p){const l=usLootAt(p);if(!l)return false;const c=iso(l.x,l.y),lb=usLootLabel(l);
+function usLootPrompt(p){const l=usLootAt(p);if(!l)return false;if(phoneCombat())return true;const c=iso(l.x,l.y),lb=usLootLabel(l);
   // under the figure (the loot is at your feet; your health is over your head)
   label(lb.name,c[0],c[1]+16*u,lb.col,12);if(lb.line)label(lb.line,c[0],c[1]+29*u,'#c8c3b8',9);
   label(ctl('TAP ARMORY · TAKE','E · TAKE',`${padKey('armory')} · TAKE`),c[0],c[1]+42*u,'#e8e2d0',10);return true}

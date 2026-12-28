@@ -17,11 +17,35 @@ let toastT=0,toastCur=null;const TOAST_Q=[];
 const TOAST_PHASE=/RAID|BROKEN|UNDER ATTACK|HELD|LOST|NEXT ·|FIRST TARGET|FINAL|READY UP|BLITZ|EVAC|DESTROYER|POWER IS OUT|IS DOWN|CHAPTER|GAUNTLET|BOSS|BATTLE|TRUCE|LEFT BEHIND|CLAIM/;
 function toastKind(big){const b=String(big||'').toUpperCase();if(!TOAST_PHASE.test(b))return'minor';
   return/LOST|FELL|LEFT BEHIND|POWER IS OUT/.test(b)?'bad':/HELD|BROKEN|IS DOWN|EVACUATED/.test(b)?'good':'threat'}
+// Keep the network payload and full message history intact. Put actionable
+// warnings ahead of objectives on phones, including boss introductions.
+function phoneNotice(m){
+  const cues=[
+    [/red lane/i,'RED LANE · MOVE'],[/slow rockets/i,'DODGE THE RED LINE'],
+    [/lightning rifle/i,'SPREAD OUT · FIND COVER'],[/chain line/i,'DODGE THE HARPOON'],
+    [/dust trail/i,'MOVE OFF THE DUST TRAIL'],[/going for a bridge/i,'GET OFF THE BRIDGE'],
+    [/jacket off/i,'DODGE THE CHARGE'],[/casing cracked/i,'AVOID THE DOORS AND GAS'],
+    [/pilot ejects/i,'DROP THE PILOT OR SUIT'],[/field fails/i,'DODGE THE WHITE FLASH'],
+    [/raiders are too close/i,'CLEAR RAIDERS TO REST']
+  ];
+  const cue=cues.find(([re])=>re.test(m.big+' '+m.small));
+  if(m.big==='BATTLE')m.phoneText='BREAK THE ENEMY STAKE';
+  else if(m.big==='TABLES'&&m.small)m.phoneText=/sign in|account/i.test(m.small)?'SIGN IN TO PLAY':'ONLINE PLAY REQUIRED';
+  else if(cue){m.phoneText=cue[1];m.urgent=true;m.kind='threat'}
+  else if(m.big.startsWith('POI UNDER ATTACK · '))m.phoneText='DEFEND '+m.big.slice(19);
+  else if(m.big==='NEON SHRINE'&&m.small.startsWith('Rested'))m.phoneText='RESTED · JUICE REFILLED';
+  else if(m.big==='SERVICE DOOR')m.phoneText='OPEN FROM OTHER SIDE'
+}
 function toast(big,small){if(demo)return;const m={big:String(big),small:small?String(small):'',kind:toastKind(big)};
+  if(phoneCombat()){
+    phoneNotice(m);
+    if(m.urgent&&toastCur&&!toastCur.urgent){toastShow(m);return}
+  }
+  if(phoneCombat()&&toastCur&&toastCur.kind==='minor'&&m.kind!=='minor'){toastShow(m);return}
   if(!toastCur){toastShow(m);return}
   if(m.kind!=='minor'){const i=TOAST_Q.findIndex(q=>q.kind==='minor');if(i>=0)TOAST_Q.splice(i,0,m);else TOAST_Q.push(m)}else TOAST_Q.push(m);
   while(TOAST_Q.length>3){const i=TOAST_Q.findIndex(q=>q.kind==='minor');if(i<0)break;TOAST_Q.splice(i,1)}}
-function toastShow(m){const el=$('toast');toastCur=m;el.textContent='';const t=document.createElement('span');t.className='tt';t.textContent=m.big;el.append(t);
+function toastShow(m){const el=$('toast');toastCur=m;el.textContent='';const t=document.createElement('span');t.className='tt';t.textContent=phoneCombat()&&m.phoneText||m.big;el.append(t);
   if(m.small){const s=document.createElement('small');s.textContent=m.small;el.append(s)}
   el.className='on '+(m.kind==='minor'?'minor':'phase '+m.kind);toastT=(m.kind==='minor'?3:4.5)*(cfg.msgTime||1);toastPlace();   // v0.9.7.3: 4.5 s / 3 s
   if(m.kind!=='minor'){const n=$('phaseNote');if(n){n.textContent=m.big;n.hidden=false}}}
@@ -31,11 +55,22 @@ function toastTick(dt){if(!toastCur)return;toastPlace();toastT-=dt;if(toastT>0)r
 // below the boss bars where they would overlap (the bars keep their place)
 // landscape boss strip width: centred, and its right end stays left of the phase box (v0.9.9: Delgado's button sits there)
 const bossStripW=()=>Math.max(220,Math.min(460,W-420,2*((hud.phL||W-150)-8)-W));
+// Reuse CSS safe areas for both canvas overlays. Re-read only on resize or mode change.
+const phoneAlpha=()=>1-clamp(cfg.hudFade|0,0,50)/100;
+let rail=null;
+function phoneRail(){
+  if(!document.body.classList.contains('phoneCombat'))return null;
+  if(!rail||rail.w!==W||rail.h!==H)rail={w:W,h:H,slot:$('phoneSlot').getBoundingClientRect(),map:$('phoneMap').getBoundingClientRect()};
+  return rail
+}
+window.addEventListener('resize',()=>{rail=null});
 function bossBarsBox(){if(!Array.isArray(enemies))return null;const list=enemies.filter(e=>e.type==='boss'&&BOSSES[e.boss]),n=list.length;if(!n||demo||game.pvp)return null;
+  if(phoneCombat()&&phoneRail()){const s=rail.slot;return{left:s.left,right:s.right,top:s.top,bottom:s.top+24}}
   if(H<=500&&W>H){if(n>=4){const w=Math.min(440,W-48);return{left:(W-w)/2-3,right:(W+w)/2+3,top:7,bottom:47}}const tot=bossStripW();return{left:(W-tot)/2,right:(W+tot)/2,top:8,bottom:29}}
   const y=Math.max(W<700?(hud.topB||110)+10:120,(hud.tipB||0)+10),w=Math.min(440,W-48),h=n>=4?40:n>2?23*n:32*n;return{left:(W-w)/2-3,right:(W+w)/2+3,top:y-3,bottom:y-3+h}}
 let toastBox=null;
 function toastPlace(){const el=$('toast');if(!toastCur||!el||!$('top'))return;
+  if(phoneCombat()&&phoneRail()){const s=rail.slot;toastBox={left:s.left,right:s.right,top:s.top+(document.body.classList.contains('bossHud')?24:0),bottom:s.bottom};return}
   const q=s=>{const e=document.querySelector(s);return e?e.getBoundingClientRect():null},ph=q('#top .phase'),vt=$('top').querySelector('.vitals:not([hidden])')?q('#top .vitals'):null,tp=$('tip').hidden||!$('tipText').textContent?null:q('#tip');
   const land=H<=500&&W>H,vl=vt&&vt.top<H*.4?vt.right:0,deskRow=!land&&ph&&ph.left-vl>360;   /* v0.9.9: no health panel in matches, the row starts at the left edge */
   let left,right,top;
@@ -96,8 +131,23 @@ function openChat(){
 function closeChat(){$('chatBar').hidden=true;$('chat').classList.remove('open');$('chatIn').blur()}
 function clearChat(){chatLines.length=0;$('chatLog').textContent='';$('lChatLog').textContent='';chatRate.clear();closeChat()}
 // v0.9.3.9: Settings > Show tips during games. Tips are the how-to hints; toasts (bosses, rewards, IS BACK) always show.
-function setTip(t){const show=!!t&&cfg.tips!==false;$('tip').hidden=!show;$('tipText').textContent=show?t:'';$('tip').classList.toggle('skip',show&&understrip())}
-$('tip').addEventListener('click',()=>usTipSkip());   // THE UNDERSTRIP's tips are skippable
+function setTip(t){
+  if(phoneCombat()&&t){
+    if(t.startsWith('Walk up to a free seat'))t='Find an open seat';
+    else if(t.startsWith('Stand next'))t=blackout()?'Prepare for the attack':'Stand by wood to gather';
+    else if(t.startsWith('Face a tile'))t='Aim and tap PLACE';
+    else if(t.startsWith('Ring the CORE'))t='Add a DOOR to your wall';
+    else if(t.startsWith('Tap DRINK'))t='Tap DRINK to heal';
+    else if(t.startsWith('CHAPTER 1'))t='Prepare at the core';
+    else if(t.startsWith('NEON SHRINE'))t='Tap REST at the shrine';
+    else if(t.startsWith('A MERCHANT'))t='Tap TRADE for upgrades';
+    else if(t.startsWith('THE BOSS GATE'))t='Rest before the gate';
+    else if(t.startsWith('YOUR SALVAGE'))t='Collect lost salvage';
+    else if(t.startsWith('Free-for-all'))t='Use cover to reload';
+    else if(t.startsWith("You're "))t='Defend your stake';
+  }
+  const show=!!t&&cfg.tips!==false;$('tip').hidden=!show;$('tipText').textContent=show?t:'';$('tip').classList.toggle('skip',show&&understrip())}
+$('tip').addEventListener('click',()=>phoneCombat()&&!understrip()?setTip(''):usTipSkip());   // THE UNDERSTRIP's tips are skippable
 const txt=(el,v)=>{if(el._v!==v){el._v=v;el.textContent=v}};
 const cls=(el,c,on)=>{if(el.classList.contains(c)!==on)el.classList.toggle(c,on)};
 const hid=(el,on)=>{on=!!on;if(el.hidden!==on)el.hidden=on};   // re-setting hidden counts as a page change and restyles every frame
@@ -136,7 +186,22 @@ function mateRows(){
     txt(row.children[0],p.name.toUpperCase()+(game.bo&&game.bo.stage==='ready'&&p.boReady?' ✓':''));row.children[1].firstChild.style.transform=`scaleX(${Math.max(0,p.hp/p.max)})`;row.children[1].firstChild.style.background=SLOTCOL[p.slot%6];
     txt(row.children[2],p.alive?String(Math.ceil(p.hp)):'DOWN');cls(row,'alarm',!p.alive)});
 }
+// Names and item details share the safe message space on phones.
+function modeCue(name,info,col){
+  const el=$('modeCue');hid(el,!name);if(!name)return;
+  txt($('cueName'),name);txt($('cueInfo'),info||'');
+  if(el.dataset.tint!==(col||'')){el.dataset.tint=col||'';el.style.color=col||''}
+}
 function hud(dt){
+  if(phoneCombat()){
+    cls(document.body,'cityHud',blackout());
+    cls(document.body,'bossHud',!game.pvp&&enemies.some(e=>e.type==='boss'&&BOSSES[e.boss]));   // banners step below the boss bars
+    cls(document.body,'casinoHud',casino());
+    cls(document.body,'spawnHud',game.pvp==='ffa'&&!player?.alive);
+
+    if(game.gathered>0&&$('tipText').textContent==='Stand by wood to gather')setTip('');
+    if($('tipText').textContent==='Prepare at the core'&&!$('armory').hidden)setTip('');
+  }
   toastTick(dt);
   const p=player;if(!p)return;
   const rj=game.pvp==='ffa'&&!game.job&&!p.alive&&game.phase!=='over';if($('respawnJobs').hidden===rj){hid($('respawnJobs'),!rj);if(rj)syncJobPick()}
@@ -147,19 +212,20 @@ function hud(dt){
   if($('tipText').textContent&&(game.pvp==='ffa'&&game.time>9||game.pvp==='base'&&game.phase==='raid'))setTip('');
   if(casino()){casHud();return}   // v0.10.0
   const PV=game.pvp,clock=t=>{const s=Math.max(0,Math.ceil(t));return`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
-  hid($('qmM'),!!PV||!!qm.gone);hid($('coreM'),PV==='ffa');hid($('core2M'),PV!=='base');hid($('board'),PV!=='ffa');hid($('salv'),PV==='ffa');
+  hid($('qmM'),!!PV||!!qm.gone);hid($('coreM'),PV==='ffa'||phoneCombat()&&understrip());hid($('core2M'),PV!=='base');hid($('board'),PV!=='ffa');hid($('salv'),PV==='ffa');
   syncQMControls();
   if(!PV){$('qmF').style.transform=`scaleX(${Math.max(0,qm.hp/qm.max)})`;txt($('qmN'),qm.alive?String(Math.ceil(qm.hp)):'DOWN');cls($('qmM'),'alarm',!qm.alive)}
-  if(PV!=='ffa'){txt($('coreL'),PV?'STAKE':isCity()?'COMMAND':'CORE');$('coreF').style.transform=`scaleX(${Math.max(0,core.hp/core.max)})`;txt($('coreN'),String(Math.max(0,Math.ceil(core.hp))));
+  if(PV!=='ffa'){txt($('coreL'),PV?(phoneCombat()?'OURS':'STAKE'):isCity()?'COMMAND':'CORE');$('coreF').style.transform=`scaleX(${Math.max(0,core.hp/core.max)})`;txt($('coreN'),String(Math.max(0,Math.ceil(core.hp))));
     cls($('coreM'),'alarm',core.flash>0||core.hp/core.max<.3);$('coreF').style.background=PV?(TEAMS[p.team]||TEAMS.a).col:''}
-  if(PV==='base'&&cores[p.team==='a'?1:0]){const ec=cores[p.team==='a'?1:0];$('core2F').style.transform=`scaleX(${Math.max(0,ec.hp/ec.max)})`;$('core2F').style.background=(TEAMS[ec.team]||TEAMS.b).col;txt($('core2N'),String(Math.max(0,Math.ceil(ec.hp))))}
+  if(PV==='base'&&cores[p.team==='a'?1:0]){txt($('core2L'),phoneCombat()?'THEIRS':'ENEMY');const ec=cores[p.team==='a'?1:0];$('core2F').style.transform=`scaleX(${Math.max(0,ec.hp/ec.max)})`;$('core2F').style.background=(TEAMS[ec.team]||TEAMS.b).col;txt($('core2N'),String(Math.max(0,Math.ceil(ec.hp))))}
   const lab=$('phaseLab'),host=NET.mode!=='guest';
+  if(phoneCombat()&&PV)cls(lab,'evac',false);
   if(PV==='base'){
     let mine=0,theirs=0;for(const o of players.values())if(o.team===p.team)mine+=o.kills;else theirs+=o.kills;
-    if(game.phase==='build'){txt(lab,'TRUCE');cls(lab,'raid',false);txt($('phaseVal'),`${clock(game.timer)} until the battle`);hid($('skipBtn'),!host);txt($('skipLab'),'START BATTLE')}
-    else{txt(lab,'BATTLE');cls(lab,'raid',true);txt($('phaseVal'),`${TEAMS[p.team].name} ${mine} · ${TEAMS[p.team==='a'?'b':'a'].name} ${theirs} drops`);$('skipBtn').hidden=true}
+    if(game.phase==='build'){txt(lab,'TRUCE');cls(lab,'raid',false);txt($('phaseVal'),phoneCombat()?`${clock(game.timer)} · ${TEAMS[p.team].name} TEAM`:`${clock(game.timer)} until the battle`);hid($('skipBtn'),!host);txt($('skipLab'),'START BATTLE')}
+    else{txt(lab,'BATTLE');cls(lab,'raid',true);txt($('phaseVal'),phoneCombat()?`${TEAMS[p.team].name} · ${mine} vs ${theirs}`:`${TEAMS[p.team].name} ${mine} · ${TEAMS[p.team==='a'?'b':'a'].name} ${theirs} drops`);$('skipBtn').hidden=true}
   }else if(PV==='ffa'){
-    txt(lab,W<700?'FFA':'FREE-FOR-ALL');cls(lab,'raid',true);txt($('phaseVal'),`${clock(game.timer)} left · first to ${game.goal}`);hid($('skipBtn'),true);
+    txt(lab,W<700||phoneCombat()?'FFA':'FREE-FOR-ALL');cls(lab,'raid',true);txt($('phaseVal'),phoneCombat()?`${clock(game.timer)} · FIRST TO ${game.goal}`:`${clock(game.timer)} left · first to ${game.goal}`);hid($('skipBtn'),true);
     const rows=[...players.values()].sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths).slice(0,6),bd=$('board'),sig=rows.map(o=>o.id+o.kills).join();
     if(bd._sig!==sig){bd._sig=sig;bd.textContent='';for(const o of rows){const li=document.createElement('li');if(o===p)li.className='me';const n=document.createElement('span');n.textContent=o===p?'YOU':o.name.toUpperCase();const b=document.createElement('b');b.textContent=o.kills;li.append(n,b);bd.append(li)}}
   }
@@ -192,7 +258,12 @@ function hud(dt){
     cls(b,'no',!t.ok)}
   txt($('salN'),String(p.sal|0));
   const phone=phoneCombat(),ab=$('armBtn'),shopPhase=shopOpen(p);
-  const use=phone&&shopPhase?(US1?(usLootAt(p)?'TAKE':usUseHere(p)):nearStake(p)?'ARMORY':''):'';
+  const loot=phone&&shopPhase&&US1&&usLootAt(p);
+  if(phone){
+    const label=loot&&usLootLabel(loot);
+    modeCue(label&&label.name,label&&label.line,label&&label.col)
+  }
+  const use=phone&&shopPhase?(US1?(loot?'TAKE':usUseHere(p)):nearStake(p)?'ARMORY':''):'';
   hid(ab,phone?!use:!shopPhase);
   if(shopPhase){const near=nearStake(p),afford=UPG.some(U=>p.up[U.k]<ARM_MAX&&p.sal>=U.cost[p.up[U.k]])||!game.pvp&&((game.dellLv|0)<ARM_MAX&&p.sal>=DELL_UP.cost[game.dellLv|0]||ammoMode()&&p.sal>=(p.ammoEq.some(Boolean)?75:150));
     if(US1){const u=phone?use:usUseHere(p);txt($('armLab'),u||'USE');cls(ab,'far',!u);cls(ab,'pulse',u==='TRADE'&&afford)}else{txt($('armLab'),'ARMORY');cls(ab,'far',!near);cls(ab,'pulse',near&&afford)}}

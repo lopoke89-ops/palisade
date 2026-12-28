@@ -8,6 +8,7 @@
 
 <canvas id="game" aria-label="Palisade game field"></canvas>
 
+<div id="phoneSlot" aria-hidden="true"></div><div id="phoneMap" aria-hidden="true"></div>
 <div id="top" hidden>
   <!-- v0.9.9: health lives on the nameplates above heads; this panel stays (hidden) for the numbers other code reads -->
   <div class="vitals" hidden>
@@ -19,7 +20,7 @@
     <div class="phaseRow"><div id="phaseLab">BUILD</div><button id="chatBtn" type="button" aria-label="Chat" hidden><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M2 3h12v8H7l-3 3v-3H2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button><button id="pauseBtn" type="button" aria-label="Pause">II</button></div>
     <div id="phaseVal">0:40</div>
     <div class="meter coreBar" id="coreM"><span class="lab" id="coreL">CORE</span><div class="track"><i id="coreF"></i></div><b id="coreN">500</b></div>
-    <div class="meter coreBar" id="core2M" hidden><span class="lab">ENEMY</span><div class="track"><i id="core2F"></i></div><b id="core2N">700</b></div>
+    <div class="meter coreBar" id="core2M" hidden><span class="lab" id="core2L">ENEMY</span><div class="track"><i id="core2F"></i></div><b id="core2N">700</b></div>
     <div id="phaseNote" hidden></div>
     <div id="salv">SALVAGE <span id="salN">0</span></div>
     <button id="qmCommand" class="qmCommand" type="button" hidden>DELGADO · FOLLOW</button>
@@ -49,7 +50,8 @@
 <div id="tbHist" class="tbModal" hidden role="dialog" aria-label="Hand history"><div class="tbModalIn"><div class="tbModalHead"><b>HAND HISTORY</b><button type="button" data-close>CLOSE</button></div><div id="tbHistList"></div></div></div>
 <div id="tbRcptM" class="tbModal" hidden role="dialog" aria-label="Last result"><div class="tbModalIn"><div class="tbModalHead"><b>LAST RESULT</b><button type="button" data-close>CLOSE</button></div><div id="tbRcptTxt"></div></div></div>
 <div id="tbRules" class="tbModal" hidden role="dialog" aria-label="House rules"><div class="tbModalIn"><div class="tbModalHead"><b>HOUSE RULES</b><button type="button" data-close>CLOSE</button></div><div id="tbRulesTxt"></div></div></div>
-<button type="button" id="casSitBtn" class="casSitBtn" hidden>SIT</button>
+<div id="modeCue" hidden><b id="cueName"></b><span id="cueInfo"></span></div>
+<button type="button" id="casSitBtn" class="casSitBtn" hidden><svg class="modeIcon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14v8H5z M3 12h18v4H3z M6 16v5m12-5v5"/></svg><span id="casAction">SIT</span></button>
 <i id="moveRest" class="stickRest" aria-hidden="true"></i><i id="aimRest" class="stickRest" aria-hidden="true"></i>
 <div id="kit" hidden>
   <button id="bmBtn" type="button" aria-pressed="true"><svg class="kitIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 19 14 8M8 5l4-3 9 9-4 4zM2 18l4 4"/></svg><span id="bmLab">BUILD ON</span><kbd class="kc">B</kbd></button>
@@ -61,7 +63,7 @@
   <button id="buildBtn" type="button"><svg class="kitIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 10V3h7M14 3h7v7M3 14v7h7m4 0h7v-7M7 12h10M12 7v10"/></svg><span id="buildAct">PLACE</span><span id="buildSub">WOOD · 4</span><kbd class="kc kb">SPACE</kbd></button>
   </div>
   <div id="usCard" hidden role="status" aria-live="polite"><small id="usCardEy">THE LIFT</small><b id="usCardT"></b><div id="usCardS"></div><i id="usCardN"></i></div>
-  <div id="usKit" hidden><button id="usDrink" type="button"><span>DRINK</span><kbd class="kc">C</kbd><b id="usDrinkN">3</b></button><button id="usUse" type="button"><span id="usItemLab">BARRICADE</span><kbd class="kc">SPACE</kbd><b id="usItemN">0</b></button><button id="usSwap" type="button"><span id="usOtherLab">FLARE</span><kbd class="kc">F</kbd><b id="usOtherN">0</b></button><button id="usWpn" type="button" hidden><span id="usWpnLab">GUN</span><kbd class="kc">1 2</kbd><b id="usWpnN">∞</b></button></div>
+  <div id="usKit" hidden><button id="usDrink" type="button"><svg class="modeIcon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3h6v4l3 3v11H6V10l3-3z M9 14h6m-3-3v6"/></svg><span>DRINK</span><kbd class="kc">C</kbd><b id="usDrinkN">3</b></button><button id="usUse" type="button"><svg class="modeIcon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18v9H3z M6 15v6m12-6v6M3 12l6-6m0 9 9-9m-3 9 6-6"/></svg><span id="usItemLab">BARRICADE</span><kbd class="kc">SPACE</kbd><b id="usItemN">0</b></button><button id="usSwap" type="button"><svg class="modeIcon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19l8-8 3 3-8 8z M16 8l3-4m0 6h4M13 6V2M8 9 5 6"/></svg><span id="usOtherLab">FLARE</span><kbd class="kc">F</kbd><b id="usOtherN">0</b></button><button id="usWpn" type="button" hidden><svg class="modeIcon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 8h14v6H9l-1 6H4l1-6H2z M16 10h6m-10 4 3 5"/></svg><span id="usWpnLab">GUN</span><kbd class="kc">1 2</kbd><b id="usWpnN">∞</b></button></div>
   <button id="armBtn" type="button" hidden><span id="armLab">ARMORY</span><kbd class="kc">E</kbd></button>
   <button id="nadeBtn" type="button"><span>NADE</span><kbd class="kc">G</kbd><b id="nadeN">2</b></button>
   <button id="sprBtn" type="button" hidden><span>SPRINT</span><kbd class="kc">SHIFT</kbd><b id="sprN">READY</b></button>
@@ -319,6 +321,7 @@
         <div class="setCard"><h3>SCREEN</h3>
           <label class="set"><span>SCREEN SHAKE</span><input type="range" id="sShake" min="0" max="100" step="5"><b id="sShakeV">100%</b></label>
           <label class="set" id="zoomSet"><span>ZOOM</span><input type="range" id="sZoom" min="70" max="140" step="5"><b id="sZoomV">100%</b></label>
+          <label class="set" id="phoneFadeSet" hidden><span>HUD TRANSPARENCY <i aria-hidden="true">START RAID</i></span><input type="range" aria-label="HUD transparency" id="sHudFade" min="0" max="50" step="5"><b id="sHudFadeV"></b></label>
           <div class="set"><span>MESSAGE TIME</span></div>
           <div class="seg" id="msgSeg" role="radiogroup" aria-label="Message time"><button data-msgt="1" type="button" role="radio">NORMAL</button><button data-msgt="1.5" type="button" role="radio">LONG</button><button data-msgt="2" type="button" role="radio">VERY LONG</button></div>
           <div class="set"><span>DUNGEON BRIGHTNESS</span></div>
@@ -335,7 +338,7 @@
           <div class="set"><span>CONTROLS</span></div>
           <div class="seg" id="ctlSeg" role="radiogroup" aria-label="Controls"><button data-ctl="auto" type="button" role="radio">AUTO</button><button data-ctl="pad" type="button" role="radio">NO TOUCH</button><button data-ctl="touch" type="button" role="radio">TOUCH</button></div>
           <p class="lede sm" id="ctlNote">Auto picks from your device. NO TOUCH never shows the on-screen sticks and uses less memory (consoles, TVs). Changes apply when the game reopens.</p>
-          <p class="lede sm" id="devInfo"></p>
+          <details id="devDetails" open><summary>DEVICE DETAILS</summary><p class="lede sm" id="devInfo"></p></details>
           <p class="lede sm" id="padStatus">No controller found. Plug one in or pair it, then press any button on it.</p>
           <div class="padMap" id="padMap"></div>
           <button class="ghost" id="padReset" type="button">RESET BUTTONS</button></div>

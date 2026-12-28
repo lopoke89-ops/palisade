@@ -12,7 +12,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
       clippedDescriptions:[...ov.querySelectorAll('.arow i')].filter(i=>i.scrollWidth>i.clientWidth+1).map(i=>i.textContent)}});
     assert.ok(r.top>=0&&r.bottom<=r.h+1&&r.left>=0&&r.right<=r.w+1&&r.scrollHeight<=r.clientHeight+1&&r.scrollWidth<=r.clientWidth+1, label+' '+JSON.stringify(r));assert.deepEqual(r.badButtons,[],label+' touch targets');assert.deepEqual(r.clippedDescriptions,[],label+' descriptions');layouts.push({label,...r})};
   for(const [w,h] of [[320,480],[320,568],[360,640],[390,844],[430,932],[568,320],[667,375],[740,360],[844,390],[1280,800]]){
-    await p.setViewportSize({width:w,height:h});await p.waitForFunction(()=>document.getElementById('armory').getBoundingClientRect().height<=innerHeight+1);
+    await p.setViewportSize({width:w,height:h});await p.waitForFunction(()=>Math.abs(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--appH'))-innerHeight)<=1);
     for(const cls of ['soldier','sniper']){await reset(cls);await check(cls+' upgrades '+w+'x'+h);await p.click('#armAmmoTab');await check(cls+' ammo '+w+'x'+h);
       if(cls==='sniper'){await p.click('[data-arm-slot="1"]');await check('sniper slot 2 '+w+'x'+h)}
       if(cls==='sniper'&&[[390,844],[844,390],[1280,800]].some(v=>v[0]===w&&v[1]===h)){await p.click('#armUpTab');await p.screenshot({path:__dirname+`/out/armory_${w}x${h}_upgrades.png`});await p.click('#armAmmoTab');await p.screenshot({path:__dirname+`/out/armory_${w}x${h}_ammo.png`})}

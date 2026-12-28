@@ -34,7 +34,10 @@ fps_mode               serial smoke hud
 delgado                smoke hud
 touch_lock             combat hud
 phone_build            combat hud
+phone_hud              combat hud
+phone_modes            combat hud
 phone_combat           combat hud
+phone_menus            menu hud locker
 ingame_settings        smoke hud
 hud_layout             smoke hud
 tips_toggle            smoke hud

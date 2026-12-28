@@ -1149,6 +1149,23 @@ function drawBossFx(){
 }
 // a boss's name and health across the top of the screen
 function drawBossBars(top){
+  if(phoneCombat()&&phoneRail()){
+    const box=bossBarsBox();if(!box)return;
+    const list=enemies.filter(e=>e.type==='boss'&&BOSSES[e.boss]),group=list.length>2;
+    const w=(box.right-box.left)/Math.min(2,list.length),y=box.top;
+    g.save();g.globalAlpha*=phoneAlpha();g.textBaseline='alphabetic';
+    (group?[list]:list.map(e=>[e])).forEach((team,i)=>{
+      const e=team[0],B=bossInfo(e.boss),x=box.left+i*w;
+      const f=Math.max(0,!group&&B.us?usBossFrac(e):team.reduce((a,b)=>a+Math.max(0,b.hp),0)/team.reduce((a,b)=>a+b.max,0));
+      g.fillStyle='#16130f';g.fillRect(x,y,w,24);
+      g.fillStyle=B.col;g.fillRect(x+2,y+19,(w-4)*f,4);
+      g.font='900 15px "Big Shoulders Stencil Display", sans-serif';g.textAlign='left';
+      g.fillText(group?team.length+' BOSSES':B.name,x+5,y+15,w-50);
+      g.textAlign='right';g.fillStyle='#fff1d9';g.font='600 12px "IBM Plex Mono", monospace';
+      g.fillText(Math.ceil(f*100)+'%',x+w-5,y+15)
+    });
+    g.restore();return
+  }
   // v0.9.3.9: landscape phones get one thin strip across the top centre (two XL bosses side by side), not stacked cards
   {const list=enemies.filter(e=>e.type==='boss'&&BOSSES[e.boss]);if(list.length>=4){drawBossCombined(list,H<=500&&W>H?10:Math.max(W<700?(hud.topB||top)+10:top+10,(hud.tipB||0)+10));return}}   // v0.9.6.4
   if(H<=500&&W>H){const list=enemies.filter(e=>e.type==='boss'&&BOSSES[e.boss]);if(!list.length)return;

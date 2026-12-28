@@ -19,7 +19,7 @@ const { chromium } = require('playwright'), assert = require('node:assert/strict
       return { v, kit, phase, core, W, H, kitHit, mates } });
     assert.equal(r.v, null, `no health panel at ${w}x${h}`);
     assert.ok(r.core && r.core.l >= r.phase.l - 1 && r.core.r <= r.phase.r + 1 && r.core.b <= r.phase.b + 1, `core bar inside the phase box at ${w}x${h}`);
-    assert.ok(r.phase.r >= r.W - 40 && r.phase.t <= 30, `phase box top right at ${w}x${h}: ${JSON.stringify(r.phase)}`);
+    assert.ok((touch ? r.phase.l <= 24 : r.phase.r >= r.W - 40) && r.phase.t <= 30, `phase box top ${touch ? "left" : "right"} at ${w}x${h}: ${JSON.stringify(r.phase)}`);
     assert.ok(!r.kitHit, `phase box clear of the kit at ${w}x${h}: ${JSON.stringify(r)}`); assert.equal(r.mates, 5);
     out[w + 'x' + h] = { phase: r.phase, core: r.core, mates: r.mates };
     await p.screenshot({ path: `${__dirname}/out/hud_${w}x${h}.png` }); await p.close();

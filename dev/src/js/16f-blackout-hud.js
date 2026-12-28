@@ -20,7 +20,8 @@ let BO_MAP=null;
 // v0.9.7.3: top right, under the phase box (pause and timer). It sits below a slot kept for the tip box, so it never
 // jumps when a tip comes or goes; landscape phones have the build kit right under the phase box, so there it sits beside it.
 let BO_BOX=null;
-function boMapBox(){const now=performance.now(),bb=typeof bossBarsBox==='function'?bossBarsBox():null,bk=bb?bb.bottom+'|'+bb.left:'';
+function boMapBox(){if(phoneCombat()&&phoneRail()){const {x,y,width:w,height:h}=rail.map;return{x,y,w,h}}
+  const now=performance.now(),bb=typeof bossBarsBox==='function'?bossBarsBox():null,bk=bb?bb.bottom+'|'+bb.left:'';
   if(BO_BOX&&now-BO_BOX.t<500&&BO_BOX.W===W&&BO_BOX.H===H&&BO_BOX.bk===bk)return BO_BOX;
   const ph=document.querySelector('#top .phase').getBoundingClientRect(),land=H<=500&&W>H,w=Math.round(Math.min(DESK?170:128,W*.3)),h=Math.round(w/2),tipH=DESK?0:40;   /* desktop: the tip is a narrow centred line, it never reaches the mini-map */
   const nt=$('phaseNote'),noteH=(nt.hidden||!nt.textContent)&&!nt.offsetHeight?(DESK?18:17):0;   /* v0.9.9: where the empty line already keeps its space, nothing extra */   // room kept for the phase note (below the box; on landscape its 150 px width), so the first one doesn't move the map
@@ -48,7 +49,7 @@ function drawBlackoutHud(){
   // map it would run into the build kit, which starts right below it at every size)
   {const f=$('feed'),top=M.y+'px',right=Math.max(0,Math.round(W-M.x+8))+'px';if(f.style.top!==top||f.style.right!==right){f.style.position='fixed';f.style.top=top;f.style.right=right;f.style.marginTop='0'}}
   const cover=typeof toastRect==='function'&&toastRect(),hit=cover&&cover.left<M.x+M.w&&cover.right>M.x&&cover.top<M.y+M.h&&cover.bottom>M.y;
-  BO_FADE=Math.max(0,Math.min(1,BO_FADE+(hit?-1:1)*.12));if(BO_FADE>0){g.save();g.globalAlpha=BO_FADE;try{boMapDraw(M,k,P,t,blink)}finally{g.restore()}}
+  BO_FADE=Math.max(0,Math.min(1,BO_FADE+(hit?-1:1)*.12));if(BO_FADE>0){g.save();g.globalAlpha=BO_FADE*(phoneCombat()?phoneAlpha():1);try{boMapDraw(M,k,P,t,blink)}finally{g.restore()}}
   // a POI under attack off screen gets an arrow at the edge, like the evac site
   const A=cores.find(c=>c.attack&&c.poi);if(A){const c=iso(A.i+.5,A.j+.5),top=110;
     if(!(c[0]>20&&c[0]<W-20&&c[1]>top&&c[1]<H-20)){const ex=clamp(c[0],26,W-26),ey=clamp(c[1],top+14,H-26),a=Math.atan2(c[1]-H/2,c[0]-W/2),pz=.8+.2*Math.sin(t*6);

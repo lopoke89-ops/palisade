@@ -85,7 +85,7 @@ function tapBuildKit(){
   raidOpen=!phoneStripOpen();
   if(!cfg.build)toggleBuild();else hud(0);
 }
-tapBtn($('bmBtn'),live(tapBuildKit));tapBtn($('usDrink'),live(localDrink));tapBtn($('usUse'),live(localUseItem));tapBtn($('usSwap'),live(usItemSwap));tapBtn($('usWpn'),live(()=>localSwap()));tapBtn($('armBtn'),live(()=>tryArmory()));
+tapBtn($('bmBtn'),live(tapBuildKit));tapBtn($('usDrink'),live(localDrink));tapBtn($('usUse'),live(()=>localUseItem(phoneCombat()?'bar':undefined)));tapBtn($('usSwap'),live(()=>phoneCombat()?localUseItem('flare'):usItemSwap()));tapBtn($('usWpn'),live(()=>localSwap()));tapBtn($('armBtn'),live(()=>tryArmory()));
 const playing=()=>!demo&&(game.phase==='build'||game.phase==='raid');
 const running=()=>game.phase==='build'||game.phase==='raid';
 const overlayOpen=()=>game.paused||!$('pause').hidden||!$('igSet').hidden||!$('menu').hidden||!$('armory').hidden;

@@ -32,7 +32,7 @@ const innerW={desktop:1366,portrait:390,landscape:844},{chromium}=require('playw
    P.drawNameplates();const r=P.plates;P.game.pvp=false;P.players.delete('f1');P.players.delete('e1');return{friend:r.find(x=>x.who==='Friend'),enemy:r.find(x=>x.who==='Enemy')}});await p.close()}
  fs.writeFileSync(__dirname+'/out/nameplates.json',JSON.stringify(out,null,1));
  for(const n of['desktop','portrait','landscape']){const r=out[n];
-  assert.equal(r.vitals,null,n+': the top-left health panel is gone');assert.ok(r.core&&r.core.t>=r.phase.t&&r.core.b<=r.phase.b+1,n+': core health under the timer, in the phase box');if(n!=='landscape')assert.ok(r.phase.r>innerW[n]-40,n+': the phase box stays top right');
+  assert.equal(r.vitals,null,n+': the top-left health panel is gone');assert.ok(r.core&&r.core.t>=r.phase.t&&r.core.b<=r.phase.b+1,n+': core health under the timer, in the phase box');assert.ok(n==='desktop'?r.phase.r>innerW[n]-40:r.phase.l<=24,n+': phase box on the correct side');
   assert.ok(r.qmBtn,n+': Delgado\'s button shows for the host');assert.equal(r.guestBtn,true,n+': and not for a guest');
   assert.ok(r.me&&r.me.bar&&r.me.num>0,n+': your bar and number above your head');assert.equal(r.mates.length,3,n+': every teammate has a plate');assert.ok(r.mates.every(x=>x.bar),n+': teammates show a bar');
   assert.ok(r.mates.some(x=>x.frac<.3),n+': a hurt teammate reads low');assert.ok(r.qm&&r.qm.bar,n+': Delgado has a plate');

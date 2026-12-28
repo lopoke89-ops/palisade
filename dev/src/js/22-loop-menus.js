@@ -36,7 +36,10 @@ function frame(now){
   if(!skip&&!bgUp)render(sdt);musicTick();
   if(demo&&game.phase==='over'){demoT+=dt;if(demoT>4)startDemo()}
   const on=playing();
-  cls(document.body,'phoneCombat',on&&phoneCombat());
+  const phone=phoneCombat();cls(document.body,'phoneCombat',on&&phone);
+  if(phone!==document.body.classList.contains('phone')){document.body.classList.toggle('phone',phone);$('devDetails').open=!phone;renderIdentity();stageLay=''}   // Stage 6: the phone menus
+  hid($('phoneFadeSet'),!phoneCombat());
+  if(!on||!casino())hid($('casSitBtn'),true);
   if(on&&!game.paused)hud(dt);else if(!game.paused)toastTick(dt);
   hid($('top'),!on);hid($('kit'),!on||casino());if(!on)hid($('respawnJobs'),true);hid($('chat'),!on||NET.mode==='solo');hid($('chatBtn'),NET.mode==='solo');if(!on&&chatOpen())closeChat();hid($('keys'),touchMode||!on);cls(document.body,'desk',!touchMode);hid($('tip'),!on||!$('tipText').textContent);
   fpsN++;fpsT+=now-(frame.prev||now);frame.prev=now;
@@ -95,7 +98,15 @@ function closeGameSettings(back=true){
 $('qmCommand').addEventListener('click',()=>setQMMode(qm.mode==='defend'?'follow':'defend'));
 for(const b of document.querySelectorAll('[data-qm]'))b.addEventListener('click',()=>setQMMode(b.dataset.qm));
 $('igDone').addEventListener('click',()=>closeGameSettings());
+function syncPhoneFade(){
+  const n=clamp(cfg.hudFade|0,0,50);
+  $('sHudFade').value=n;$('sHudFadeV').textContent=n+'%';
+  $('sHudFade').setAttribute('aria-valuetext',n+'% transparent');
+  document.body.style.setProperty('--hud-alpha',phoneAlpha())
+}
+$('sHudFade').addEventListener('input',e=>{cfg.hudFade=+e.target.value;syncPhoneFade();saveCfg()});
 function applyCfg(){
+  syncPhoneFade();
   if(master)master.gain.value=.55*cfg.volume;
   $('sVol').value=Math.round(cfg.volume*100);$('sVolV').textContent=Math.round(cfg.volume*100)+'%';
   $('sMus').value=Math.round(cfg.music*100);$('sMusV').textContent=Math.round(cfg.music*100)+'%';

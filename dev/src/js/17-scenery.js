@@ -458,7 +458,9 @@ function render(dt){
     g.save();g.translate(ex,ey);g.rotate(a);if(e.type==='boss')g.scale(1.6,1.6);g.fillStyle=game.pvp?teamCol(e):e.type==='boss'?bossInfo(e.boss).col||'#ff4a3a':ECOL[e.type]||'#ff8a5a';g.beginPath();g.moveTo(8,0);g.lineTo(-5,-6);g.lineTo(-5,6);g.closePath();g.fill();g.restore()}
   if(!demo&&!game.pvp)drawBossBars(top);
   if(touchMode&&playing()&&!game.paused){
+    g.save();if(phoneCombat())g.globalAlpha*=phoneAlpha();
     for(const[s,lab]of[[stickMove,'MOVE'],[stickAim,'AIM · FIRE']]){
+      if(phoneCombat()&&(casino()&&s===stickAim||game.pvp==='ffa'&&!player.alive))continue;
       if(s.id!==null){g.strokeStyle='rgba(220,210,186,.35)';g.lineWidth=2;g.beginPath();g.arc(s.ox,s.oy,SR,0,Math.PI*2);g.stroke();
         g.strokeStyle='rgba(226,180,54,.25)';g.beginPath();g.arc(s.ox,s.oy,SR*.5,0,Math.PI*2);g.stroke();
         g.fillStyle=s===stickAim&&s.mag>.5?'rgba(226,180,54,.8)':'rgba(220,210,186,.55)';g.beginPath();g.arc(s.ox+s.vx*SR,s.oy+s.vy*SR,20,0,Math.PI*2);g.fill()}
@@ -469,6 +471,7 @@ function render(dt){
         g.strokeStyle='rgba(220,210,186,.18)';g.lineWidth=2;g.beginPath();g.arc(x,y,guide?SR:SR*.8,0,Math.PI*2);g.stroke();
         g.font='600 11px "IBM Plex Mono", monospace';g.textAlign='center';g.fillStyle='rgba(220,210,186,.45)';g.fillText(lab,x,y+4)}
     }
+    g.restore();
   }
   PM('end');
 }

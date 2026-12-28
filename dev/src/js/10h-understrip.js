@@ -209,11 +209,12 @@ function localSwap(to){const p=player;if(!understrip()||!p||!p.alive||!p.w2)retu
   if(NET.mode==='guest'){NET.toHost({t:'uw',to:t});usSwap(p,t)}else usSwap(p,t)}
 // SPACE in the tunnels places the carried item you have selected (F switches)
 function usItemSwap(){const p=player;if(p)p.uSel=p.uSel==='bar'?'flare':'bar'}
-function localUseItem(){const p=player;if(!understrip()||!p||!p.alive)return;
-  if(!(p.ui&&p.ui[p.uSel]>0)){toast(p.uSel==='bar'?'BARRICADE':'ROAD FLARE','You have none. The Tunnel Trader sells them.');return}
-  const t=usItemTarget(p);if(!t.ok){toast(p.uSel==='bar'?'BARRICADE':'ROAD FLARE',t.why);return}
-  if(NET.mode==='guest')NET.toHost({t:'uu',k:p.uSel,i:t.i,j:t.j});else usUseItem(p,p.uSel,t.i,t.j)}
-function usItemTarget(p){if(p.uSel==='flare'){const d=2.4,x=clamp(p.x+p.aim.x*d,.5,N-.5),y=clamp(p.y+p.aim.y*d,.5,N-.5);return{ok:true,i:x|0,j:y|0}}
+function localUseItem(item){const p=player;if(!understrip()||!p||!p.alive)return;
+  const kind=item||p.uSel;
+  if(!(p.ui&&p.ui[kind]>0)){toast(phoneCombat()?'RESTOCK AT THE TRADER':kind==='bar'?'BARRICADE':'ROAD FLARE','You have none. The Tunnel Trader sells them.');return}
+  const t=usItemTarget(p,kind);if(!t.ok){toast(phoneCombat()?t.why:kind==='bar'?'BARRICADE':'ROAD FLARE',t.why);return}
+  if(NET.mode==='guest')NET.toHost({t:'uu',k:kind,i:t.i,j:t.j});else usUseItem(p,kind,t.i,t.j)}
+function usItemTarget(p,kind=p.uSel){if(kind==='flare'){const d=2.4,x=clamp(p.x+p.aim.x*d,.5,N-.5),y=clamp(p.y+p.aim.y*d,.5,N-.5);return{ok:true,i:x|0,j:y|0}}
   const t=buildTarget(p,0,false),k=idx(t.i,t.j);if(!inb(t.i,t.j))return{ok:false,why:'Nothing to put it on'};
   if(solidTile(t.i,t.j)||walls[k])return{ok:false,why:'Something\'s in the way'};
   for(const o of players.values())if(o.alive&&(o.x|0)===t.i&&(o.y|0)===t.j)return{ok:false,why:'Someone\'s standing there'};
@@ -235,6 +236,7 @@ function usInteract(p,local){
 function usRest(p,s){const U=game.us,S=game.lay.shrines[s];
   if(enemies.some(e=>!e.dead&&Math.hypot(e.x-S.x,e.y-S.y)<US.restClear&&(e.type==='boss'||e.us&&e.us.st==='hunt'))){toastTo(p,'NEON SHRINE','Raiders are too close to rest.');return}
   U.rest={x:S.x,y:S.y,ix:s};U.lit|=1<<s;U.stats.rests++;U.alarmed=[];U.alarms=[];
+  if(phoneCombat()&&usTipOn==='shrine')usTipSkip();
   for(const o of players.values()){if(!o.alive){o.alive=true;o.downed=false;o.usDead=false;o.x=S.x+(rnd()-.5);o.y=S.y+.6;o.tp++}o.hp=o.max;o.uj=o.ujm;o.ujT=0;o.revive=0;if(o.w2){o.w2.res=usReserveMax(o.w2,o);if(o.wSel===1)o.ammo=o.gun.mag;else o.w2.ammo=usWeaponGun(o.w2,o).mag}}
   usSpawnRaiders();sfx('revive',S.x,S.y);for(let n=0;n<10;n++)emit(S.x,S.y,WH*(.4+n*.06),'heal');
   toastAll('NEON SHRINE','Rested: Lucky Juice refilled, everyone back on their feet, and this is where you come back. The raiders are back too.')}
@@ -394,9 +396,9 @@ function usHostData(p,d){
 // ---------- the HUD ----------
 function usHudPhase(lab,host){const U=game.us,p=player,clock=t=>{const s=Math.max(0,Math.ceil(t));return`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
   const boss=usKind(U.level)==='boss';
-  txt(lab,W<700?US_SHORT[U.level]:US_NAMES[U.level]);cls(lab,'raid',boss&&U.gate>0&&!U.bossDown);cls(lab,'evac',U.exitT>0||U.lift>0);
+  txt(lab,W<700||phoneCombat()?US_SHORT[U.level]:US_NAMES[U.level]);cls(lab,'raid',boss&&U.gate>0&&!U.bossDown);cls(lab,'evac',U.exitT>0||U.lift>0);
   const lives=`${Math.max(0,U.lives)} ${U.lives===1?'LIFE':'LIVES'}`;
-  txt($('phaseVal'),U.lift>0?`the lift · ${Math.ceil(U.lift)}s`:U.wipe>0?'the tunnels take you…':U.exitT>0?`${lives} · in the lift ${Math.ceil(US.exitHold-U.exitT)}…`:boss&&!U.bossDown?`${lives} · ${U.gate?US_WAITS[usBossOf(U.level)]:'past the gate'}`:`${lives} · find the lift`);
+  txt($('phaseVal'),U.lift>0?`the lift · ${Math.ceil(U.lift)}s`:U.wipe>0?'the tunnels take you…':U.exitT>0?`${lives} · in the lift ${Math.ceil(US.exitHold-U.exitT)}…`:boss&&!U.bossDown?`${lives} · ${U.gate?US_WAITS[usBossOf(U.level)]:'past the gate'}`:phoneCombat()?`${lives} · FIND LIFT`:`${lives} · find the lift`);
   $('skipBtn').hidden=true;
   // the core meter carries Lucky Juice here
   txt($('coreL'),'JUICE');$('coreF').style.transform=`scaleX(${p.ujm?Math.max(0,p.uj/p.ujm):0})`;txt($('coreN'),`${p.uj|0}/${p.ujm|0}`);cls($('coreM'),'alarm',!(p.uj>0));$('coreF').style.background='#7cff6b'}
@@ -408,7 +410,9 @@ function usCardHud(){const U=game.us,C=$('usCard');if(!C)return;const on=U.lift>
   txt($('usCardN'),newReg?`${US_REG[US_PLAN[lv][0]].name} cleared · +1 life · next: ${US_NAMES[next]} · the Lift Merchant rides down with you.`:'Next: '+US_NAMES[next]+' · the Lift Merchant is at the bottom.')}
 function usKitHud(p){const k=$('usKit');if(!k)return;usWeaponHud(p);usCardHud();usTipsTick(p);
   txt($('usDrinkN'),p.ujT>0?'…':`${p.uj|0}`);cls($('usDrink'),'empty',!(p.uj>0));cls($('usDrink'),'on',p.ujT>0);
-  const bar=p.uSel==='bar',n=p.ui?p.ui[p.uSel]|0:0;txt($('usItemLab'),bar?'BARRICADE':'FLARE');txt($('usItemN'),String(n));cls($('usUse'),'empty',!n);
+  const phone=phoneCombat(),bar=phone||p.uSel==='bar',n=p.ui?p.ui[bar?'bar':'flare']|0:0;
+  cls($('usSwap'),'empty',phone&&!(p.ui&&p.ui.flare));
+  txt($('usItemLab'),bar?'BARRICADE':'FLARE');txt($('usItemN'),String(n));cls($('usUse'),'empty',!n);
   txt($('usOtherN'),String(p.ui?(bar?p.ui.flare:p.ui.bar)|0:0));txt($('usOtherLab'),bar?'FLARE':'BARRICADE')}
 // what E does here (the kit's button label): TRADE, REST, DOOR, or nothing
 function usUseHere(p){if(!p||!p.alive||!game.lay)return'';const L=game.lay,U=game.us;if(usMerchantAt(p)>=0)return'TRADE';
@@ -416,7 +420,7 @@ function usUseHere(p){if(!p||!p.alive||!game.lay)return'';const L=game.lay,U=gam
   if(L.doors.some((q,n)=>!(U.opened&(1<<n))&&q.tiles.some(([x,y])=>Math.hypot(x+.5-p.x,y+.5-p.y)<US.doorR)))return'DOOR';return''}
 // the floating prompts near a shrine, a merchant, a shortcut door and the lift (drawPrompts)
 function usPrompts(p){if(!p.alive)return;const L=game.lay,U=game.us,E=ctl;if(usLootPrompt(p))return;
-  const near=(q,r)=>Math.hypot(q.x-p.x,q.y-p.y)<r,say=(x,y,t,col)=>{const c=iso(x,y);label(t,c[0],c[1]-WH*1.9,col||'#e8e2d0',11)};
+  const near=(q,r)=>Math.hypot(q.x-p.x,q.y-p.y)<r,say=(x,y,t,col)=>{if(phoneCombat()&&t.startsWith('TAP ARMORY'))return;const c=iso(x,y);label(t,c[0],c[1]-WH*1.9,col||'#e8e2d0',11)};
   if(usMerchantAt(p)>=0){const m=L.merchants[usMerchantAt(p)],MM=US_MERCH[m.kind];say(m.x,m.y,E('TAP ARMORY · '+MM.name,'E · '+MM.name,`${padKey('armory')} · ${MM.name}`),MM.col);return}
   L.shrines.forEach((s,n)=>{if(near(s,US.restR+.4)&&(!s.arena||U.bossDown))say(s.x,s.y,U.rest.ix===n?E('TAP ARMORY · REST AGAIN','E · REST AGAIN',`${padKey('armory')} · REST AGAIN`):E('TAP ARMORY · REST AT THE SHRINE','E · REST AT THE SHRINE',`${padKey('armory')} · REST AT THE SHRINE`),'#ff5ad8')});
   L.doors.forEach((d,n)=>{if(U.opened&(1<<n))return;const t=d.tiles[0];if(Math.hypot(t[0]+.5-p.x,t[1]+.5-p.y)<US.doorR+.5)say(t[0]+.5,t[1]+.5,E('TAP ARMORY · SERVICE DOOR','E · SERVICE DOOR',`${padKey('armory')} · SERVICE DOOR`),'#ff9a3a')});
@@ -445,6 +449,7 @@ function usTipsLoad(){if(usTipSeen)return usTipSeen;try{usTipSeen=new Set(JSON.p
 function usTip(id){const S=usTipsLoad();if(S.has(id)||cfg.tips===false)return false;S.add(id);try{localStorage.setItem(US_TIP_KEY,JSON.stringify([...S]))}catch(e){}
   usTipOn=id;usTipUntil=game.time+9;setTip(US_TIPS[id]());return true}
 function usTipsTick(p){if(!p||!game.lay||demo)return;const L=game.lay,U=game.us,near=(x,y,r)=>Math.hypot(x-p.x,y-p.y)<r;
+  if(phoneCombat()&&(p.ujT>0&&!usTipOn||usTipOn==='merchant'&&!$('armory').hidden||usTipOn==='gate'&&U.gate||usTipOn==='salvage'&&!U.drops.some(d=>d.id===p.id))&&$('tipText').textContent)usTipSkip();
   if(usTipOn&&game.time>usTipUntil){usTipOn='';setTip('')}
   if(!usTipOn&&$('tipText').textContent&&game.time>14)setTip('');   // the opening line goes once you're moving
   if(usTipOn||!p.alive)return;

@@ -17,7 +17,7 @@ function renderIdentity(){
  $('identityName').textContent=name;
  const named=full&&!!acct.name;$('mName').readOnly=named;if(named)$('mName').value=acct.name.slice(0,12);else if(document.activeElement!==$('mName'))$('mName').value=cfg.name||'';
  const state=full?(locker.cloud&&locker.cloud.id===myUid()?'SIGNED IN · LOCKER SYNCED':'SIGNED IN · LOCKER SYNC PENDING'):acct.state==='wait'?'CONNECTING TO ACCOUNT':acct.state==='guest'?'GUEST · SAVE YOUR ACCOUNT':acct.state==='down'?'ACCOUNT OFFLINE':'LOCAL PROFILE';
- $('identityState').textContent=state;b.classList.toggle('signedIn',full);b.setAttribute('aria-label',name+', '+state+'. Open account');$('identityShards').textContent=String(locker.shards||0);
+ $('identityState').textContent=document.body.classList.contains('phone')?state.replace('SIGNED IN · LOCKER ','LOCKER ').replace('GUEST · SAVE YOUR ACCOUNT','GUEST · NOT SAVED').replace('CONNECTING TO ACCOUNT','CONNECTING'):state;b.classList.toggle('signedIn',full);b.setAttribute('aria-label',name+', '+state+'. Open account');$('identityShards').textContent=String(locker.shards||0);
  const cv=$('identityAvatar'),key=cosStr(locker.eq)+'|'+pick.cls;if(cv.dataset.look!==key){cv.dataset.look=key;const x=cv.getContext('2d');x.clearRect(0,0,88,88);drawFig(x,88,88,lookOf(locker.eq,pick.cls),2.2,{x:.8,y:.3},106)}
  if(SOCIAL.owner!==myUid())socialReset();
  if(socialAccount()&&!FR.timer&&!$('menu').hidden){friendsPoll();friendsTick()}   // signed in (or switched account): start checking

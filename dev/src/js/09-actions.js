@@ -50,6 +50,7 @@ function doBuild(p,i,j,sel,door){if(understrip())return false;
   }
   p.mats[t.mat]-=t.cost;p.bcd=MAT[t.mat].cd*(t.mat===0?p.C.build:(p.C.build+1)/2);
   if(t.act==='PLACE'||t.act==='DOOR')game.stats.built++;markFlow();
+  if(p===player&&phoneCombat()&&(game.tip===1||game.tip===2&&t.door))setTip('');
   sfx('place'+t.mat,t.i+.5,t.j+.5);
   for(let n=0;n<5;n++)emit(t.i+.5,t.j+.5,WH*.3,t.mat===2?'spark':t.mat===1?'dust':'splinter',t.mat);
 }

@@ -239,7 +239,7 @@ function renderAcct(){
   mainLabels();if($('pg-account').hidden)return;
   const st=acct.state,g=isGuest(),u=acct.s&&acct.s.user,live=st==='guest'||st==='full';
   // the profile header: your figure, your name and where your locker lives
-  $('acName').textContent=$('identityName').textContent;$('acState').textContent=$('identityState').textContent;
+  $('acName').textContent=$('identityName').textContent;$('acState').textContent=$('identityButton').getAttribute('aria-label').slice($('identityName').textContent.length+2).replace('. Open account','');
   const av=$('acAvatar'),key=cosStr(locker.eq)+'|'+pick.cls;if(av.dataset.look!==key){av.dataset.look=key;const x=av.getContext('2d');x.clearRect(0,0,160,160);drawFig(x,160,160,lookOf(locker.eq,pick.cls),3.6,{x:.8,y:.3},152)}
   $('aLede').textContent=
     st==='off'?'This preview uses a local profile. Open the live site to sign in and sync your account.':

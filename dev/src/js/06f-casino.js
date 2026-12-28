@@ -274,13 +274,18 @@ function casPlates(){const rec=drawNameplates.out=[];
     label((me?'YOU':o.name||'PLAYER').toUpperCase(),c[0],top-2*u,SLOTCOL[o.slot%6],9)}
   for(const t of CAS.tables){const d=t.dealer,c=iso(d.x,d.y);label(d.name+' · DEALER',c[0],c[1]-48*u,'#d6aa46',8)}}
 // the SIT prompt over a free seat you're next to (touch: the SIT button does it)
-function casPrompts(p){if(p.seat){if(!TB.sheet){const c=iso(p.x,p.y);keyCap(c[0],c[1]-50*u,ctl('','E',padKey('armory')),touchMode&&!padMode?'TAP TABLE':'OPEN THE TABLE','#d6aa46')}return}const s=casSeatNear(p);if(!s)return;
+function casPrompts(p){if(phoneCombat())return;if(p.seat){if(!TB.sheet){const c=iso(p.x,p.y);keyCap(c[0],c[1]-50*u,ctl('','E',padKey('armory')),touchMode&&!padMode?'TAP TABLE':'OPEN THE TABLE','#d6aa46')}return}const s=casSeatNear(p);if(!s)return;
   const [x,y]=s.pos,c=iso(x,y),nm=s.t?s.t.name:s.m.name;keyCap(c[0],c[1]-34*u,ctl('','E',padKey('armory')),touchMode&&!padMode?(s.m?'TAP PLAY':'TAP SIT'):(s.m?'PLAY · ':'SIT · ')+nm,'#d6aa46')}
 // the top bar in the casino: where you are, the room code, your balance
 function casHud(){hid($('qmM'),true);hid($('coreM'),true);hid($('core2M'),true);hid($('board'),true);hid($('salv'),true);hid($('skipBtn'),true);hid($('qmCommand'),true);
-  const lab=$('phaseLab');txt(lab,W<700?'CASINO':'PALISADE FALLS CASINO');cls(lab,'raid',false);cls(lab,'evac',false);
-  txt($('phaseVal'),(NET.mode!=='solo'&&NET.code?'ROOM '+NET.code+' · ':'')+'◆ '+(TB.balance||locker.shards||0)+(player&&player.seat?' · seated':''));
-  const b=$('casSitBtn'),seated=!!(player&&player.seat),nr=!seated&&player&&casSeatNear(player);txt(b,seated?(player.seat>100?'MACHINE':'TABLE'):nr&&nr.m?'PLAY':'SIT');hid(b,!touchMode||padMode||(seated?TB.sheet:!player||!casSeatNear(player)))}
+  const lab=$('phaseLab');txt(lab,W<700||phoneCombat()?'CASINO':'PALISADE FALLS CASINO');cls(lab,'raid',false);cls(lab,'evac',false);
+  txt($('phaseVal'),(NET.mode!=='solo'&&NET.code?(phoneCombat()?'':'ROOM ')+NET.code+' · ':'')+'◆ '+(TB.balance||locker.shards||0)+(!phoneCombat()&&player&&player.seat?' · seated':''));
+  const b=$('casSitBtn'),seated=!!(player&&player.seat),nr=!seated&&player&&casSeatNear(player);if(phoneCombat()){
+    const place=seated?casSeatOf(player.seat):nr;
+    if(place&&$('tipText').textContent)setTip('');
+    modeCue(place?(place.m||place.t).name:'',seated?'SEATED':place?'TAP '+(place.m?'PLAY':'SIT'):'');
+  }
+  txt($('casAction'),seated?(player.seat>100?'MACHINE':'TABLE'):nr&&nr.m?'PLAY':'SIT');hid(b,!touchMode||padMode||(seated?TB.sheet:!nr))}
 // touch: SIT next to a free seat; TABLE when you're seated with the table hidden
 $('casSitBtn').addEventListener('click',()=>{if(!casino()||!player)return;if(player.seat)tbSheet(true);else casSit()});
 

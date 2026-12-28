@@ -25,18 +25,18 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   for(const [k,bosses,extra]of[['base',0,''],['boss1',1,''],['boss2',2,''],['boss4',4,''],['feed',0,'feed'],['banner',0,'banner'],['after',0,'after'],['notip',0,'notip']]){
    const r=await snap(bosses,extra),id=n+'/'+k,M=r.mm;res[k]=r;
    assert.ok(M.l>=0&&M.r<=r.W&&M.t>=0&&M.b<=r.H,id+' on screen');
-   if(!r.bb){assert.ok(M.l>r.W*.55,id+' on the right '+M.l);assert.ok(M.t<(n==='landscape'?40:r.phase.b+100),id+' at the top '+M.t)}
+   if(!r.bb){assert.ok(M.l>r.W*.55,id+' on the right '+M.l);assert.ok(M.t<(m?72:r.phase.b+100),id+' at the top '+M.t)}
    for(const [nm,v]of[['phase',r.phase],['note',r.note],['start',r.skip],['vitals',r.vit],['boss bars',r.bb]])assert.ok(!hit(M,v),id+' mini-map overlaps '+nm+' '+JSON.stringify({M,v}));
    for(const kk of r.kit)assert.ok(!hit(M,kk),id+' mini-map overlaps the kit '+JSON.stringify({M,kk}));
-   if(n==='landscape'&&!r.bb)assert.ok(M.r<=r.phase.l&&Math.abs(M.t-r.phase.t)<=2,id+' beside the phase box, top-aligned');
-   if(n!=='landscape'&&!r.bb)assert.ok(Math.abs(M.r-r.phase.r)<=2&&M.t>=r.phase.b,id+' right under the phase box');
-   if(k==='feed'){assert.ok(r.feed,'feed line');assert.ok(Math.abs(r.feed.t-M.t)<=2&&r.feed.r<=M.l-4&&r.feed.r>=M.l-12,id+' feed beside the mini-map '+JSON.stringify(r.feed));
+   if(m)assert.ok(M.l>r.phase.r&&M.t>=r.phase.t+44&&M.r>=r.W-24,id+' right below the phone controls');
+   if(!m&&!r.bb)assert.ok(Math.abs(M.r-r.phase.r)<=2&&M.t>=r.phase.b,id+' right under the phase box');
+   if(k==='feed'){assert.ok(r.feed,'feed line');assert.ok(m?r.feed.t>=M.b&&Math.abs(r.feed.r-M.r)<=2:Math.abs(r.feed.t-M.t)<=2&&r.feed.r<=M.l-4&&r.feed.r>=M.l-12,id+' feed near the mini-map '+JSON.stringify(r.feed));
     for(const [nm,v]of[['phase',r.phase],['vitals',r.vit],['boss bars',r.bb]])assert.ok(!hit(r.feed,v),id+' feed overlaps '+nm);for(const kk of r.kit)assert.ok(!hit(r.feed,kk),id+' feed overlaps the kit')}
    if(k==='banner'){assert.ok(r.banner,id+' banner up');if(hit(M,{l:r.banner.left,r:r.banner.right,t:r.banner.top,b:r.banner.bottom}))assert.ok(r.fade<=.05,id+' fades under the banner');else assert.ok(r.fade>=.95,id+' stays when clear')}
    if(k==='after')assert.ok(!r.banner&&r.fade>=.95,id+' back after the banner '+r.fade+' '+JSON.stringify(r.banner))}
   assert.deepEqual(res.after.mm,res.base.mm,n+': the first phase note does not move the mini-map '+JSON.stringify([res.base.mm,res.after.mm]));
   assert.deepEqual(res.notip.mm,res.base.mm,n+': the mini-map stays put when the tip hides '+JSON.stringify([res.base.mm,res.notip.mm,res.base.phase,res.notip.phase]));
-  assert.equal(n==='portrait'?res.banner.fade<=.05:true,true,'portrait: the banner covers the mini-map spot (B3)');
+  if(m)assert.ok(res.banner.fade>=.95,'phone mini-map remains visible during messages');
   out[n]=Object.fromEntries(Object.entries(res).map(([k,r])=>[k,{mm:r.mm,bb:r.bb,fade:r.fade,feed:r.feed}]));
   await p.evaluate(async()=>{const P=__pal;P.spawnBoss('butcher');P.feed('Rab took down a raider','#e8c7a0');for(let i=0;i<8;i++){P.hud(.03);P.render(1/60);await new Promise(z=>requestAnimationFrame(z))}});
   await p.screenshot({path:`${__dirname}/out/blackout_hud_${n}.png`});await p.close()}

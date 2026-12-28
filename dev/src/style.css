@@ -1269,8 +1269,8 @@ body.phoneCombat .stickRest{display:block;position:fixed;visibility:hidden;point
 #moveRest{left:var(--move-l)}#aimRest{right:var(--aim-r)}
 body.phoneCombat #kit{right:var(--aim-r);left:var(--move-l);bottom:calc(var(--edge-b) + 6px);width:auto;display:flex;justify-content:center;align-items:center;gap:4px;pointer-events:none}
 body.phoneCombat #kit button{pointer-events:auto}
-body.phoneCombat #usKit{display:flex;gap:3px}
-body.phoneCombat #kit #usKit button{width:clamp(46px,8vw,68px);height:44px;padding:0 2px;display:flex;flex-direction:column;justify-content:center;font-size:11px;letter-spacing:0}
+
+
 body.phoneCombat #kit :is(#rollBtn,#nadeBtn,#abBtn,#sprBtn,#armBtn),body.phoneCombat #casSitBtn{
   --ink:var(--bone);position:fixed;bottom:calc(var(--roll-b) + 2px + 2 * var(--step));right:calc(var(--roll-r) + 2px);
   display:flex;flex-direction:column;justify-content:center;align-items:center;
@@ -1288,7 +1288,7 @@ body.phoneCombat #kit button .commandIcon~b.quiet{display:none}
 body.phoneCombat #kit button.empty{opacity:.65}
 body.phoneCombat #kit button:has(.commandIcon):active{filter:brightness(1.45)}
 body.phoneCombat #kit .commandIcon .meter{stroke-dasharray:var(--ready,0) 100;stroke:currentColor;stroke-width:2.5;fill:none}
-body.phoneCombat #usCard{position:fixed;left:var(--edge-l);top:calc(env(safe-area-inset-top,0px) + 78px);width:136px}
+
 @media (orientation:portrait){
   body.phoneCombat{--roll-r:calc(var(--edge-r) + 5px);--roll-b:calc(var(--edge-b) + 13px);--aim-r:calc(var(--roll-r) + 163px);--move-l:calc(var(--edge-l) + 63px);--stick-b:calc(var(--roll-b) + 62px)}
   body.phoneCombat #kit{left:var(--edge-l);right:var(--edge-r);bottom:calc(var(--roll-b) + 213px)}
@@ -1301,11 +1301,11 @@ body.phoneCombat #usCard{position:fixed;left:var(--edge-l);top:calc(env(safe-are
 }
 
 body.phoneCombat #kit.nobuild #buildKit{display:none}
-body.phoneCombat #kit #usKit button{min-width:56px;gap:1px;letter-spacing:0}
-body.phoneCombat #kit #usUse{min-width:70px}
+
+
 @media (orientation:portrait) and (max-height:745px){
   body.phoneCombat #kit{right:calc(var(--roll-r) + 135px);bottom:calc(var(--roll-b) + 134px)}
-  body.phoneCombat #usKit{display:grid;grid-template-columns:repeat(2,1fr)}
+
 }
 
 /* Building stays anchored to the left end even with the drawer folded. */
@@ -1352,3 +1352,520 @@ body.phoneCombat #kit.phoneBuild button:active{filter:brightness(1.4)}
  body.phoneCombat #kit.phoneBuild{--gap:1px;bottom:var(--edge-b)}
  body.phoneCombat #kit.phoneBuild :is(#bmBtn,.piece,.chip,#buildBtn){height:46px;gap:1px}
 }
+
+/* Phone top rail. The invisible guides give the canvas the same safe rectangles. */
+body.phoneCombat{
+  --edge-t:max(8px,env(safe-area-inset-top,0px));--card-w:180px;
+  --slot-x:calc(var(--edge-l) + var(--card-w) + 8px);--slot-r:calc(var(--edge-r) + 116px);
+  --slot-y:var(--edge-t);--map-y:calc(var(--edge-t) + 50px);
+  --plate:rgba(20,18,15,.94);--rule:1px solid #736649
+}
+body.phoneCombat #top>.phase{
+  position:fixed;left:var(--edge-l);top:var(--edge-t);width:var(--card-w);box-sizing:border-box;padding:5px 6px;
+  background:var(--plate);border:var(--rule);border-left:3px solid var(--warn);text-align:left;
+  grid-template-columns:1fr 1fr;gap:2px 4px;justify-items:stretch;align-items:center
+}
+body.phoneCombat #top>.phase>*{grid-column:1/-1;min-width:0}
+body.phoneCombat #top>.phase>.phaseRow{grid-row:1;grid-column:1}
+body.phoneCombat #top #phaseLab{font-size:19px;letter-spacing:.02em}
+body.phoneCombat #top #salv{grid-row:1;grid-column:2;text-align:right;font-size:12px;letter-spacing:0}
+body.phoneCombat #phaseVal{font:500 12px/15px var(--mono);color:#e8dfca}
+body.phoneCombat #top .phase #phaseNote{display:none!important}
+body.phoneCombat #top .phase .coreBar{grid-template-columns:auto 1fr auto;gap:5px;justify-self:stretch;margin:0}
+body.phoneCombat #top .phase .coreBar .track{width:100%}
+body.phoneCombat #top .coreBar :is(.lab,b){font-size:12px}
+body.phoneCombat #top .phase>#qmCommand,body.phoneCombat #top #skipBtn{
+  grid-column:1/-1;grid-row:auto;pointer-events:auto;min-height:44px;margin:2px 0 0;width:100%;padding:0;
+  font:900 16px/1 var(--stencil);letter-spacing:.05em;border:1px solid #947e52;color:var(--warn);background:#30291d
+}
+body.phoneCombat #top .phase .qmWho{display:inline;color:#ece5d3;font-size:14px}
+body.phoneCombat #top .phase>#qmCommand[data-m=DEFEND]{background:#19312a;color:#99ebbc;border-color:#639577}
+body.phoneCombat #top #skipBtn{color:#1a150d;background:var(--warn);border-color:#ffe19a}
+body.phoneCombat #top :is(#pauseBtn,#chatBtn){position:fixed;top:var(--edge-t);right:var(--edge-r);width:44px;height:44px;background:var(--plate);font-size:20px}
+body.phoneCombat #top #chatBtn{right:calc(var(--edge-r) + 50px)}
+body.phoneCombat :is(#phoneMap,#phoneSlot){visibility:hidden;pointer-events:none}
+body.phoneCombat #phoneMap{position:fixed;right:var(--edge-r);top:var(--map-y);width:108px;height:54px}
+body.phoneCombat #top #feed{position:fixed;right:var(--edge-r)!important;top:calc(var(--edge-t) + 50px)!important;margin:0;max-width:108px;grid-template-columns:minmax(0,1fr);pointer-events:none}
+body.phoneCombat.cityHud #top #feed{top:calc(var(--map-y) + 58px)!important}
+body.phoneCombat #feed span{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:16px;letter-spacing:0}
+body.phoneCombat #feed span:nth-child(n+3),body.phoneCombat.cityHud #feed span:nth-child(n+2){display:none}
+body.phoneCombat :is(#phoneSlot,#tip,#toast.on){
+  position:fixed;top:var(--slot-y)!important;left:var(--slot-x)!important;right:var(--slot-r)!important;
+  width:auto!important;max-width:none;pointer-events:none!important;transform:none;margin:0;height:44px
+}
+body.phoneCombat #tip{display:flex;justify-content:center}
+body.phoneCombat #tip #tipText,body.phoneCombat #toast.on{
+  font:600 14px/18px var(--mono);letter-spacing:0;background:var(--plate);padding:0 7px;
+  display:flex;align-items:center;justify-content:center;max-width:100%;overflow:hidden;text-align:center
+}
+body.phoneCombat #tip #tipText{pointer-events:auto;cursor:pointer}
+body.phoneCombat #toast.on .tt{font:900 18px/20px var(--stencil);letter-spacing:.035em;margin:0}
+@media(orientation:landscape){
+  body.phoneCombat #toast.on .tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+body.phoneCombat #toast.on small,body.phoneCombat:has(#toast.on) #tip,body.phoneCombat.bossHud :is(#tip,#toast.on){display:none}
+@media(orientation:portrait){
+  body.phoneCombat{--slot-x:var(--edge-l);--slot-r:var(--edge-r);--slot-y:calc(var(--edge-t) + 144px)}
+}
+body.phoneCombat.bossHud #toast.on.phase{display:flex;top:calc(var(--slot-y) + 24px)!important;height:20px;border:0;color:#ffb38c}
+body.phoneCombat.bossHud #toast.on.phase .tt{font-size:15px}
+body.phoneCombat #top .phase:has(#skipBtn:not([hidden]))>#qmCommand{grid-column:2;grid-row:5}
+body.phoneCombat #top .phase:has(#qmCommand:not([hidden]))>#skipBtn{grid-column:1;grid-row:5;font-size:14px}
+body.phoneCombat #top .phase:has(#skipBtn:not([hidden])) .qmWho{display:block;font-size:0}
+body.phoneCombat #top .phase:has(#skipBtn:not([hidden])) .qmWho::before{content:'DELGADO';font-size:12px}
+body.phoneCombat #top .phase:has(#skipBtn:not([hidden])) #qmCommand{display:block;font-size:14px}
+body.phoneCombat #top .phase:has(#salv[hidden]) .phaseRow{grid-column:1/-1}
+body.phoneCombat :is(#top,#kit,#tip,#toast.on,#chat:not(.open),#casSitBtn){opacity:var(--hud-alpha,1)}
+#phoneFadeSet input{height:44px;touch-action:pan-y}
+#phoneFadeSet i{display:inline-block;margin-left:6px;color:#17140f;background:var(--warn);font:900 14px var(--stencil);letter-spacing:.04em;padding:5px;opacity:var(--hud-alpha,1)}
+body.phoneCombat #chat:not(.open){left:var(--slot-x);right:var(--slot-r);width:auto;top:calc(var(--slot-y) + 48px);bottom:auto}
+body.phoneCombat #chat:not(.open) li:not(:last-child){display:none}
+body.phoneCombat #chat:not(.open) li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+body.phoneCombat #toast:not(.on){transition:none}
+body.phoneCombat.bossHud #toast.on.phase.threat{color:#ffb38c}
+body.phoneCombat.bossHud #toast.on.phase.good{color:#99ebbc}
+body.phoneCombat #top #phaseLab.raid{color:#ff8b65}
+body.phoneCombat #top #phaseLab.evac{color:#8aff9a}
+body.phoneCombat #top :is(#skipBtn,#qmCommand,#pauseBtn,#chatBtn):active{filter:brightness(1.35)}
+@media(orientation:portrait){body.phoneCombat #chat:not(.open){left:auto;right:var(--edge-r);top:calc(var(--edge-t) + 72px);width:calc(100% - var(--edge-l) - var(--edge-r) - 186px)}
+body.phoneCombat #chat:not(.open) li{white-space:normal;line-height:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+body.phoneCombat.cityHud #chat:not(.open){top:calc(var(--edge-t) + 106px)}
+body.phoneCombat.cityHud:has(#chatLog li:not(.old)) #feed{display:none}}
+
+/* Mode-specific touch HUD. Keep the four tunnel slots fixed even with an empty pack. */
+.modeIcon,#modeCue{display:none}
+body.phoneCombat .modeIcon{display:block;flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+body.phoneCombat #kit #usKit{display:grid;grid-template-columns:repeat(3,clamp(56px,8vw,68px)) clamp(78px,12vw,106px);gap:3px}
+body.phoneCombat #kit #usKit button{
+  display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0 2px;
+  position:relative;width:100%;min-width:0;height:54px;gap:3px;box-sizing:border-box;
+  background:var(--plate);font:900 14px/1 var(--stencil);letter-spacing:.02em;
+}
+body.phoneCombat #kit #usKit button b{position:absolute;right:3px;top:3px;font:600 12px/1 var(--mono)}
+body.phoneCombat #usKit .modeIcon{margin-right:9px}
+body.phoneCombat #kit #usKit #usItemLab{font-size:12px}
+body.phoneCombat #kit #usKit #usWpnN{font-size:12px}
+body.phoneCombat #kit #usKit #usWpn .modeIcon{margin-right:0;align-self:flex-start}
+body.phoneCombat #kit #usKit #usWpnLab{max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+@media(orientation:landscape) and (max-width:730px){
+  body.phoneCombat #kit #usKit{grid-template-columns:48px 58px 48px 76px}
+}
+body.phoneCombat #usKit #usWpn .modeIcon{margin-right:auto;width:17px}
+body.phoneCombat #usKit #usWpnLab{font-size:12px;line-height:12px}
+body.phoneCombat #kit #usKit #usSwap{color:#ff9260;border-color:#e08455}
+body.phoneCombat #kit #usKit #usDrink.on{background:#1f5634}
+body.phoneCombat #kit #usKit button.empty{opacity:.62;filter:grayscale(.75)}
+body.phoneCombat #usKit .empty b{display:none}
+body.phoneCombat #usKit button:active,body.phoneCombat #casSitBtn:active{filter:brightness(1.45)}
+body.phoneCombat #kit #usKit #usWpn[hidden]{display:flex!important;visibility:hidden;pointer-events:none}
+body.phoneCombat #modeCue:not([hidden]),body.phoneCombat #kit #usCard:not([hidden]){
+  position:fixed;left:var(--slot-x);right:var(--slot-r);top:var(--slot-y);height:44px;
+  width:auto;max-width:none;min-width:0;transform:none;display:grid;align-content:center;
+  text-align:center;padding:0 6px;box-sizing:border-box;background:var(--plate);pointer-events:none;
+  border:0;border-left:3px solid currentColor;color:var(--warn);font:900 16px/18px var(--stencil)
+}
+body.phoneCombat #modeCue{opacity:var(--hud-alpha,1)}
+body.phoneCombat #cueInfo{color:var(--bone);font:500 12px/16px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.phoneCombat:has(#modeCue:not([hidden])) #tip,
+body.phoneCombat:has(#toast.on) #modeCue,body.phoneCombat.bossHud #modeCue,
+body.phoneCombat:has(#usCard:not([hidden])) :is(#tip,#toast,#modeCue){display:none!important}
+body.phoneCombat #kit #usCard :is(small,i){display:none}
+body.phoneCombat #kit #usCard b{font-size:15px;line-height:17px;margin:0}
+body.phoneCombat #usCard #usCardS{gap:7px;flex-wrap:nowrap;color:var(--bone);font:800 12px/16px var(--stencil)}
+body.phoneCombat #usCard #usCardS span{display:flex;gap:2px}
+body.phoneCombat #usCard #usCardS em{font-size:13px;color:#96e2a5}
+body.phoneCombat #kit #usCard{border-color:#96e2a5;color:#96e2a5}
+@media(orientation:portrait) and (max-height:740px){
+  body.phoneCombat #kit #usKit{grid-template-columns:1fr 1.2fr 1fr 1.25fr;width:100%;gap:2px}
+  body.phoneCombat #kit #usKit #usItemLab{font-size:12px;letter-spacing:-.03em}
+  body.phoneCombat #kit #usKit #usWpn .modeIcon{display:none}
+  body.phoneCombat #kit #usKit #usWpnN{position:static;order:-1}
+  body.phoneCombat #kit:has(#usKit:not([hidden])){bottom:calc(var(--roll-b) + 122px)}
+  body.phoneCombat #kit #usKit button{height:46px}
+}
+body.phoneCombat #casSitBtn{gap:4px;font-size:14px}
+body.phoneCombat #casSheet{top:calc(var(--edge-t) + 51px);bottom:var(--edge-b);left:var(--edge-l);right:var(--edge-r);width:auto;max-height:none;touch-action:pan-y;padding:0 8px 10px}
+body.phoneCombat #casSheet .tbHead{position:sticky;top:0;z-index:2;background:#18120f;padding:4px 0;align-items:center;flex-wrap:nowrap}
+body.phoneCombat #casSheet .tbHead>div:first-child{min-width:0;overflow-wrap:anywhere}
+body.phoneCombat #casSheet .tbHeadBtns{flex:none}
+body.phoneCombat #casSheet button{min-width:44px;min-height:44px;font-size:14px}
+body.phoneCombat #casSheet .tbFoot button{padding:0 4px}
+body.phoneCombat #casSheet summary{line-height:44px}
+body.phoneCombat.casinoHud:has(#casSheet:not([hidden])) :is(#modeCue,#tip,#chat:not(.open)){display:none!important}
+body.phoneCombat #top .phase:has(#core2M:not([hidden])) .coreBar{grid-template-columns:38px minmax(0,1fr) 29px}
+body.phoneCombat #top #board{margin:1px 0 0;grid-template:repeat(3,18px)/repeat(2,minmax(0,1fr));grid-auto-flow:column;gap:1px 5px}
+body.phoneCombat #board li{min-width:0;gap:2px;padding:0 3px;align-items:center;letter-spacing:.02em;font-size:14px}
+body.phoneCombat #board li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.phoneCombat #board li.me{background:#4b3b16}
+body.phoneCombat #board li b{font:600 12px var(--mono)}
+body.phoneCombat.spawnHud #kit{visibility:hidden}
+body.phoneCombat #respawnJobs{left:var(--edge-l);right:var(--edge-r);bottom:var(--edge-b);transform:none;margin:auto;max-width:510px;width:auto;box-sizing:border-box;padding:6px;background:var(--plate)}
+body.phoneCombat #respawnJobs button{min-height:44px;font-size:14px;letter-spacing:0}
+@media(orientation:portrait){body.phoneCombat #respawnJobs .jobs{grid-template-columns:repeat(2,1fr)}}
+
+/* ================= Mobile Stage 6: menus and secondary screens on a phone =================
+   body.phone is phoneCombat() without the match: a touch phone on any screen. Desktop, controller, Xbox and tablets
+   never get it, so nothing here can reach them. Upright = up to 540 px wide; sideways = anything wider. */
+body.phone{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--night:#0b1218}
+/* a thumb-sized box round every control, and nothing smaller than 12 px */
+body.phone :is([id=menu],.overlay,.tbModal) :is(button,summary){min-height:44px}
+body.phone :is([id=menu],.overlay,.tbModal) button{min-width:44px}
+body.phone :is(#menu,.overlay) label.tog{min-height:44px;font-size:13px}
+body.phone :is(#menu,.overlay) .tog input{width:24px;height:24px}
+body.phone :is(#menu,.overlay) summary{display:flex;align-items:center}
+body.phone :is(#menu,.overlay) .set{grid-template-columns:minmax(0,1fr) 48px}
+body.phone :is(#menu,.overlay) .set>input[type=range]{height:44px;margin:0;min-width:0}
+body.phone :is(#menu,.overlay) .set>span{grid-column:1/-1}
+body.phone :is(#menu,.overlay) .set>input[type=text]{grid-column:1/-1}
+body.phone :is(#menu,.overlay,.tbModal) :is(.lede,.foot,.note,.install,.status,.jobPick small,.jobPick>span,.ctrls,.stats dt,.linkBtn,.setupRow span,.setupRow small,.mapCard span,.mapCard i,.modChip span,.modChip i,.modTag,.partyMods,
+  .ssJob span,.cls span,.cls i,.idxCard p,.idxCard ul,.idxPois,.hcK,.hcChips i,.cbox i,.collectionToggle small,.gsec small,.item i,.iprog small,.skRow i,.skPts span,.acHead span,.padRow,.padRow kbd,.padFixed,.padCardG,.padCardT,.fdTabs b,.fDot,
+  .nBadge,.socialSection b,.socialSection button,.friendRow small,.friendActions button,.socialEmpty,.socialFoot,.mailRow small,.partyNameplate span,.crewKick,.caseResultRow small,.rwCard small,.rwNew span,.hrow span,.tbHint,.lchat ol,#sizeNote){font-size:12px}
+body.phone :is(#shardTxt,#best,#identityState,#partySubtitle,#caseIntro small,#armEyebrow,#friendsClose,#savedCount,#qmOrderStatus){font-size:12px!important}
+body.phone :is(#menu,.overlay) .seg button{height:auto;min-height:46px;font-size:14px;letter-spacing:.04em;padding:4px 3px}
+/* 16 px in a box you type in: anything less and an iPhone zooms the page when you tap it */
+body.phone #menu input:is([type=text],[type=email],[type=password]):not(#mCode),body.phone #tbCode,body.phone #saveText{font-size:16px}
+body.phone #menu #friendSearch>div{grid-template-columns:minmax(0,1fr) 84px}
+body.phone #menu #friendSearch :is(input,.go){height:46px}
+body.phone .linkBtn{min-height:44px;padding:0 0 0 12px;letter-spacing:0}
+body.phone .ghost.sm{height:44px}
+body.phone :is(#lChatIn,#lChatForm .go){height:46px;min-height:46px}
+body.phone .padFixed kbd{font-size:12px}
+body.phone #usBrightSeg{grid-template-columns:repeat(4,1fr)}
+body.phone #devDetails summary{font:600 12px var(--mono);letter-spacing:0;color:var(--dim);text-decoration:underline;cursor:pointer}
+body:not(.phone) #devDetails>summary{display:none}
+body.phone #devInfo{overflow-wrap:anywhere}
+
+/* ---- the frame: one bar of tabs, one account line ---- */
+body.phone #menu{padding:0;align-items:stretch;background:radial-gradient(ellipse at 50% 45%,rgba(8,14,18,0) 30%,rgba(8,14,18,.55))}
+body.phone #menu .panel{box-sizing:border-box;width:100%;height:100%;max-height:none;min-height:0;border:0;box-shadow:none;scrollbar-gutter:auto;scrollbar-width:none}
+body.phone #menu:not(.partyMenu) .panel{background:linear-gradient(180deg,rgba(10,20,27,.96),rgba(10,20,27,.9));--line:#354e59;--dim:#9eb1b7;--bone:#edf1e9;--warn:#efd347}
+body.phone #menu .accountDock{gap:0;flex-wrap:nowrap;align-items:stretch;justify-content:flex-end}
+body.phone .friendsWrap{z-index:3}
+body.phone #friendsBtn{min-width:46px;justify-content:center;padding:0 10px}
+body.phone .friendsWrap+#identityButton{margin-left:0}
+body.phone #identityName{font-size:18px;letter-spacing:.03em}
+body.phone #identityState{letter-spacing:0;white-space:nowrap}
+body.phone .shardWallet{margin-left:8px;font-size:15px}
+body.phone .fDot{top:-4px;right:-5px}
+body.phone .partySlots,body.phone #menu .partyHint{display:none}
+body.phone #menu .partyControls{max-height:none;padding:12px}
+body.phone #menu .partyStage{min-height:0}
+body.phone #menu .partyHero{min-height:0}
+body.phone #menu .partyHeading{padding-top:0}
+body.phone #menu .page>.pt{font-size:24px;letter-spacing:.06em;line-height:1.1}
+
+@media (max-width:540px){
+  body.phone #menu .panel{overflow:auto;padding:calc(var(--st) + 10px) max(12px,var(--sr)) calc(var(--sb) + 74px) max(12px,var(--sl));gap:10px}
+  body.phone #menu .accountDock .partyNav{justify-content:stretch;grid-template-columns:repeat(7,minmax(46px,auto));padding:0 max(2px,var(--sr)) var(--sb) max(2px,var(--sl));background:#0a151c}
+  body.phone #menu .accountDock .partyNav button{font-size:12px;letter-spacing:0;min-height:60px;padding:6px 0 5px;gap:4px}
+  body.phone #menu .partyNav svg.nIco{width:20px;height:20px}
+  body.phone .partyNav .nBadge{top:2px;left:calc(50% + 3px)}
+  body.phone #identityButton{flex:1;min-width:0;max-width:none;padding:3px 8px 3px 3px;gap:8px}
+  body.phone #identityAvatar{width:42px;height:42px}
+  body.phone #identityButton>span:first-of-type{flex:1;gap:3px}
+  body.phone #menu::before{content:'';position:fixed;z-index:5;top:0;left:0;right:0;height:var(--st);background:#0a151c}
+  /* while the keyboard is up the tabs step aside, so they never sit on the box you're typing in */
+  body.phone #menu:has(input:is([type=text],[type=email],[type=password]):focus) .partyNav{visibility:hidden}
+
+  /* one column even when an Android keyboard leaves the page wider than it is tall */
+  body.phone #menu .panel>#partyShell{flex:none}
+  body.phone #menu[data-page] #partyShell{grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:14px}
+  body.phone #menu[data-page] #partyShell .partyControls{overflow:visible}
+  body.phone #menu[data-page=multi] #partyShell .partyControls{grid-row:1}
+  body.phone #menu[data-page=multi] #partyShell .partyStage{grid-row:2}
+
+  /* PLAY: your character fills what's left, so all four choices and the button are on one screen */
+  body.phone #menu[data-page=solo] .partyStage{height:clamp(170px,calc(var(--appH) - var(--st) - var(--sb) - 376px),440px)}
+  body.phone #pg-solo>:is(.pt,.homeLede){display:none}
+  @media (max-height:700px){body.phone #menu[data-page=solo] .partyNameplate{display:none}}
+  body.phone #homeRows{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body.phone #homeRows .setupRow{min-height:66px;padding:8px 6px 8px 12px;gap:3px 2px}
+  body.phone #homeRows .setupRow small{display:none}
+  body.phone #homeRows .setupRow b{font-size:20px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  body.phone .partyControls #pg-solo .playBtn{position:static;min-height:62px;box-shadow:0 6px 20px rgba(239,211,71,.16)}
+  body.phone #menu[data-page=solo].partyMenu .panel{padding-bottom:calc(var(--sb) + 74px)}
+
+  body.phone #menu[data-page=multi] .partyStage{height:250px}
+  /* a room: the crew, then the code, SHARE and START, all before the first scroll */
+  body.phone #menu[data-page=lobby] .partyStage{height:clamp(150px,calc(var(--appH) - var(--st) - var(--sb) - 420px),225px)}
+  body.phone #menu[data-page=lobby] :is(.partyHeading,.partyNameplate){display:none}
+
+  body.phone #menu[data-page=classes] .partyStage{height:210px}
+  body.phone #menu[data-page=classes] :is(#partySubtitle,.partyHeading .eyebrow,.partyNameplate){display:none}
+  body.phone #menu[data-page=locker] .partyStage{height:clamp(150px,calc(var(--appH)*.24),230px)}
+  body.phone #menu[data-page=locker] :is(.partyHeading,.partyNameplate){display:none}
+  /* your figure, a row of cases you swipe, then what you can wear; how cases are earned reads last */
+  body.phone #menu[data-page=locker] :is(.partyControls,#pg-locker:not([hidden]),.lockCases){display:contents}
+  body.phone #menu[data-page=locker] #partyShell>*,body.phone #pg-locker>*{grid-row:auto;order:5}
+  body.phone #menu[data-page=locker] #partyShell>.partyStage{grid-row:auto;order:1}
+  body.phone #caseBoxes{order:2}
+  body.phone #menu[data-page=locker] #lockMsg{order:3}
+  body.phone #menu[data-page=locker] #partyShell>.lockPanel{order:4}
+  body.phone #shardTxt{order:6}
+  body.phone #pg-locker>.pt{display:none}
+  body.phone .partyControls #caseBoxes{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:88%;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -12px;padding:0 12px;scroll-padding:0 12px;touch-action:pan-x pan-y}
+  body.phone #caseBoxes .cbox{scroll-snap-align:start}
+  body.phone #lockGrid{overflow:visible;max-height:none}
+  body.phone #menu .lockPanel{padding:12px}
+  body.phone .lockPanel #lockTabs{position:sticky;top:-10px;z-index:4;background:var(--night)}
+}
+
+@media (min-width:541px){
+  body.phone #menu .panel{overflow:hidden;padding:calc(var(--st) + 6px) max(10px,var(--sr)) calc(var(--sb) + 6px) max(10px,var(--sl));gap:6px}
+  body.phone #menu .accountDock .partyNav{position:static;display:flex;flex:1 1 auto;order:0;flex-wrap:nowrap;gap:2px;margin:0 6px 0 0;padding:0;background:none;border:0;box-shadow:none;min-width:0}
+  body.phone #menu .accountDock .partyNav button{flex:0 1 auto;flex-direction:row;justify-content:center;gap:0;min-height:44px;padding:0 clamp(5px,1vw,10px);font-size:clamp(13px,1.75vw,15px);letter-spacing:.02em;border:0;border-bottom:3px solid transparent;background:none;color:var(--bone)}
+  body.phone #menu .accountDock .partyNav button[aria-current=page]{background:rgba(239,211,71,.12);color:var(--warn);border-bottom-color:var(--warn)}
+  body.phone #menu .accountDock .partyNav svg.nIco{display:none}
+  body.phone #menu[data-page=solo].partyMenu .panel{padding-bottom:calc(var(--sb) + 6px)}
+  body.phone .partyNav .nBadge{position:static;margin-left:4px;padding:1px 4px}
+  body.phone #identityButton{flex:none;padding:1px;max-width:none}
+  body.phone #identityButton>span:first-of-type,body.phone #identityButton .identityDot{display:none}
+  body.phone #identityAvatar{width:40px;height:40px}
+  body.phone .shardWallet{padding:0 8px;margin-left:6px}
+  body.phone .shardWallet small{display:none}
+  /* card pages scroll under the tabs, so another page is always one tap away */
+  body.phone #menu .panel>.page{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 0 10px;box-sizing:border-box;scrollbar-width:none}
+  body.phone #menu[data-page] #partyShell{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(290px,46%) minmax(0,1fr);gap:10px}
+  body.phone #menu[data-page] #partyShell .partyStage{height:auto;grid-row:auto}
+  body.phone #menu[data-page] #partyShell .partyControls{grid-row:auto;overflow:auto;padding:10px}
+  body.phone #menu :is(.partyHeading .eyebrow,#partySubtitle){display:none}
+  body.phone #partyTitle{font-size:20px;margin:0}
+  body.phone #menu .partyNameplate{top:2px;padding:4px 12px;gap:2px}
+  body.phone .partyNameplate b{font-size:16px}
+
+  body.phone #menu[data-page=solo] #partyShell{grid-template-columns:minmax(290px,42%) minmax(0,1fr)}
+  body.phone #menu[data-page=solo] .partyControls{display:flex;flex-direction:column}
+  body.phone #pg-solo:not([hidden]){flex:1 0 auto;display:flex;flex-direction:column;gap:8px}
+  body.phone #homeRows{flex:1;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(46px,1fr);gap:6px}
+  body.phone #homeRows .setupRow{grid-template:"k v go"/92px minmax(0,1fr) auto;min-height:46px;padding:2px 12px}
+  body.phone #homeRows .setupRow small{display:none}
+  body.phone #homeRows .setupRow .suGo{display:block}
+  body.phone #homeRows .setupRow span{letter-spacing:.06em}
+  body.phone #homeRows .setupRow b{font-size:19px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  body.phone .partyControls #pg-solo .playBtn{position:static;flex:none;min-height:58px;font-size:30px;box-shadow:none}
+
+  body.phone #menu[data-page=locker] #partyShell{grid-template-columns:minmax(204px,28%) minmax(0,1fr) minmax(300px,48%)}
+  body.phone #menu[data-page=locker] #partyShell .lockPanel{grid-column:auto;padding:10px;min-height:0}
+  body.phone #menu[data-page=locker] .partyNameplate{display:none}
+  /* the six tabs stand beside the items, which get the full height */
+  body.phone #menu[data-page=locker] #partyShell .lockPanel{flex-direction:row;gap:8px}
+  body.phone .lockPanel #lockTabs{flex:none;width:88px;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(44px,1fr);gap:0}
+  body.phone .lockPanel #lockTabs button{height:auto;border:0;border-top:1px solid var(--line)}
+  body.phone .lockPanel #lockTabs button:first-child{border-top:0}
+  body.phone .lockPanel #lockGrid{overflow:auto;flex:1;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+  body.phone .lockPanel .collectionItems{grid-template-columns:repeat(2,minmax(0,1fr));padding:6px;gap:6px}
+}
+
+/* ---- PLAY, MULTIPLAYER and the room ---- */
+/* PLAY comes straight after the choices; your best run and notes read below it */
+body.phone #pg-solo>*{order:2}body.phone #homeRows{order:0}body.phone #pg-solo>#startBtn{order:1}
+body.phone .setupRow b{font-size:18px}
+body.phone .mpCard{padding:10px}
+body.phone .mpCard .seg#pvSeg button{font-size:13px}
+body.phone .partyControls .join{grid-template-columns:minmax(0,1fr) 92px}
+body.phone #pg-lobby:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.phone #pg-lobby>*{grid-column:1/-1}
+body.phone #pg-lobby>.pt{display:none}
+body.phone #pg-lobby>.code{grid-column:1;padding:6px 12px 8px}
+body.phone #pg-lobby>#shareBtn{grid-column:2;height:auto;font-size:15px;line-height:1.15}
+body.phone .code span{font-size:12px;letter-spacing:.08em}
+body.phone .partyControls #lCode{font-size:34px;letter-spacing:.08em}
+body.phone #lList .crewKick{margin:-4px -6px -4px 8px}
+body.phone .roster li{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;overflow-wrap:anywhere}
+body.phone .roster li .crewKick{float:none;flex:none;margin:0;padding:0 12px;border-color:#7a4034}
+body.phone .partyControls #lList li{font-size:15px}
+
+/* ---- the setup sheet: full screen, DONE always in reach ---- */
+body.phone .setupSheet{padding:0;align-items:stretch;background:#0d1b24}
+body.phone .ssCard{width:100%;height:100%;max-height:none;border:0;padding:calc(var(--st) + 2px) max(0px,calc(var(--sr) - 6px)) 0 max(0px,calc(var(--sl) - 6px));box-sizing:border-box}
+body.phone .ssHead .go{min-width:104px;height:46px;min-height:46px}
+body.phone .ssTabs button{min-height:46px;font-size:14px;letter-spacing:.02em;padding:0 2px}
+body.phone .ssTabs button:focus-visible{outline-offset:-3px}
+body.phone .ssBody{padding-bottom:calc(var(--sb) + 18px)}
+body.phone .mapCard{padding:8px;gap:3px 10px}
+body.phone .mapCard span{line-height:1.4}
+body.phone .modChip{padding:9px 11px}
+@media (min-width:541px){
+  body.phone .ssCard{display:grid;grid-template:auto minmax(0,1fr)/auto minmax(0,1fr) auto}
+  body.phone .ssHead{display:contents}
+  body.phone .ssHead h2{font-size:20px;align-self:center;padding:0 0 0 12px}
+  body.phone .ssHead .go{grid-area:1/3;margin:6px 12px 6px 0}
+  body.phone .ssTabs{grid-area:1/2;padding:6px 12px}
+  body.phone .ssBody{grid-area:2/1/3/4;padding:4px 12px calc(var(--sb) + 14px)}
+  body.phone #ssMap .mapCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body.phone #ssMap .mapCard{grid-template-columns:96px minmax(0,1fr)}
+  body.phone .ssSec .mods{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* ---- the locker ---- */
+body.phone .cbox{padding:9px 10px;grid-template-rows:auto 1fr auto}
+body.phone .cbox span{font-size:15px}
+body.phone .cbox .btns{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(2,minmax(0,1fr))}
+body.phone .cbox .btns>.ghost{grid-column:1/-1}
+body.phone .partyControls .cbox button{height:46px;font-size:17px;letter-spacing:.04em;padding:0 6px}
+body.phone .partyControls .cbox .ghost{font-size:14px;letter-spacing:.02em;line-height:1.1}
+body.phone .cbox.empty .go{display:none}
+body.phone .cbox.empty .btns{grid-template-columns:minmax(0,1fr)}
+body.phone .cbox i{align-self:start}
+body.phone .cbox.empty i{display:block}
+body.phone .lockPanel #lockTabs button{height:44px;font-size:13px;letter-spacing:0}
+body.phone .lockPanel .item b{font-size:15px}
+body.phone .item .iprog{height:16px}body.phone .item .iprog small{line-height:14px;letter-spacing:0}
+body.phone #lockGrid .gsec small{margin:2px 0 0}
+body.phone #lockGrid .msRow{grid-auto-columns:minmax(112px,1fr);touch-action:pan-x pan-y}
+
+/* ---- the index: raiders and bosses read across the whole screen ---- */
+body.phone #menu[data-page=classes]:has([data-idx=classes][aria-selected=false]) .partyStage{display:none}
+@media (min-width:541px){body.phone #menu[data-page=classes]:has([data-idx=classes][aria-selected=false]) #partyShell{grid-template-columns:minmax(0,1fr)}}
+body.phone .idxCard h3{font-size:18px}
+body.phone [data-idxp=classes]>.lede{margin-bottom:8px}
+
+/* ---- settings, account, skills, tables ---- */
+body.phone .cardPage>.go,body.phone .cardPage>.ghost{width:100%}
+body.phone :is(#pg-settings,#igSet) .cards{display:block;columns:2 280px;column-gap:10px;margin:0}
+body.phone :is(#pg-settings,#igSet) .cards>*{break-inside:avoid;margin-bottom:10px}
+body.phone :is(#menu,.overlay) .setCard{padding:12px;gap:8px}
+body.phone #pg-tables{padding-bottom:12px}
+/* the way in comes before the long read */
+body.phone #tbDoor{display:grid;gap:8px 14px;grid-template-columns:minmax(0,1fr)}
+body.phone #tbDoor>*{margin:0}
+body.phone #tbDoor>.lede{order:2}
+@media (min-width:541px){
+  body.phone #tbDoor{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body.phone #tbDoor>*{grid-column:1}
+  body.phone #tbDoor>:is(.tbStep,.tbJoin,.tbDoorBtns){grid-column:2}
+  body.phone #tbDoor>:is(.tbBal,.tbStep){grid-row:1;align-self:end}
+  body.phone #tbDoor>:is(.casMarq,.tbJoin){grid-row:2}
+  body.phone #tbDoor>:is(#casEnterBtn,.tbDoorBtns){grid-row:3}
+  body.phone #tbDoor>.lede{grid-column:1/-1;max-width:none}
+}
+body.phone .skPts span{letter-spacing:0;white-space:nowrap}
+@media (min-width:541px){body.phone #menu .panel>.page{gap:8px}body.phone #menu .page>.pt{padding-bottom:4px}}
+body.phone #pg-tables :is(.tbJoin button,.tbJoin input,.trow button){min-height:46px}
+body.phone .skRow button{height:46px}
+body.phone .skHead{align-items:stretch}
+body.phone .cardPage .lede{max-width:none}
+
+/* ---- friends ---- */
+body.phone .friendsDrop{position:fixed;box-sizing:border-box;padding:12px}
+@media (max-width:540px){body.phone #menu .friendsDrop:not(.inGame){top:calc(var(--st) + 66px);left:max(10px,var(--sl));right:max(10px,var(--sr));width:auto;max-height:calc(var(--appH) - var(--st) - var(--sb) - 140px)}}
+@media (min-width:541px){body.phone #menu .friendsDrop:not(.inGame){top:calc(var(--st) + 54px);right:max(10px,var(--sr));left:auto;width:min(440px,60vw);max-height:none;bottom:calc(var(--sb) + 6px)}}
+body.phone .friendsDrop.inGame{top:calc(var(--st) + 8px);max-height:calc(var(--appH) - var(--st) - var(--sb) - 16px);width:min(440px,calc(100vw - var(--sl) - var(--sr) - 20px));box-sizing:border-box;padding:12px}
+body.phone .friendsDrop .fdTabs button{min-height:44px;font-size:13px;letter-spacing:0}
+body.phone .friendsDrop #friendsClose{min-width:60px}
+body.phone .friendsDrop .savedPlayers{grid-template-columns:minmax(0,1fr)}
+body.phone .friendsDrop .friendActions button{min-height:44px;padding:0 14px;font-size:14px}
+body.phone .friendsDrop .socialSection{margin-top:8px;padding:4px 0}
+
+/* ---- overlays: solid, inside the safe area, never cut off at the top ---- */
+body.phone .overlay{align-items:safe center;padding:calc(var(--st) + 12px) max(12px,var(--sr)) calc(var(--sb) + 12px) max(12px,var(--sl))}
+body.phone .overlay:not(#caseOv,#deadEnd){background:var(--night)}
+body.phone #caseOv:not(.intro){background:var(--night)}
+body.phone .overlay .card{gap:10px}
+body.phone .overlay h1{line-height:.9}
+body.phone .overlay .go{min-height:54px;height:auto}
+body.phone .overlay .ghost{min-height:48px;height:auto}
+body.phone #pause h1{font-size:clamp(40px,13vw,56px)!important}
+body.phone #pauseEyebrow{letter-spacing:.1em}
+body.phone #qmOrders{margin:0}
+body.phone #qmOrders span,body.phone #pauseJobs>span{font:800 13px var(--stencil);letter-spacing:.12em;color:var(--dim)}
+body.phone #qmOrders .seg{grid-template-columns:repeat(2,1fr);margin-top:6px}
+body.phone #qmOrders small{margin:4px 0 0}
+body.phone #pauseCrew{margin:0}
+body.phone #pauseJobs .seg{grid-template-columns:repeat(2,1fr)}
+body.phone #quitBtn{border-color:#8f4436;color:#ff9d84}
+body.phone #igSet .igCard{max-width:none}
+body.phone :is(#igSet,#over,#caseOv){scroll-padding:12px 0 76px}   /* nothing scrolls to a stop under the pinned buttons */
+body.phone #igDone{position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 8px var(--night),0 40px 0 8px var(--night)}
+body.phone #saveText{box-sizing:border-box;display:block;min-height:96px}
+body.phone #saveOv .saveRow button{height:48px}
+
+/* results: the rewards and what to do next are always on screen */
+body.phone #overTitle{font-size:clamp(40px,14vw,60px)!important}
+body.phone #overEyebrow{font-size:12px;letter-spacing:.08em;line-height:1.35}
+body.phone #over .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px}
+body.phone #over .stats dd{font-size:26px}
+body.phone #over .card>:is(#againBtn,#menuBtn){position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 6px var(--night),0 40px 0 6px var(--night)}
+body.phone #over .card>#menuBtn{background:var(--night);z-index:3}
+body.phone .rwCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0}
+body.phone .rwCard{min-height:104px;min-width:0;max-width:none;padding:6px 4px 8px}
+body.phone .rwCard:only-child,body.phone .rwCard:is(.rwProg,.rwMiss){grid-column:1/-1;min-height:0}
+@media (max-width:540px){
+  body.phone #pause .card{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body.phone #pause .card>*{grid-column:1/-1}
+  body.phone #pause .card>#pSetBtn:has(+#pFriendsBtn:not([hidden])){grid-column:1}
+  body.phone #pause .card>#pFriendsBtn{grid-column:2}
+  body.phone #over .card{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+  body.phone #over .card>*{grid-column:1/-1}
+  body.phone #over .card>#againBtn{grid-column:1}
+  body.phone #over .card>#againBtn:not([hidden])+#menuBtn{grid-column:2;min-height:54px}
+}
+@media (min-width:541px){
+  /* sideways: what you do on the left, what you read on the right */
+  body.phone #pause .card:has(>:is(#pauseJobs,#qmOrders,#pauseCrew,#padCard):not([hidden])){max-width:760px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 24px;align-content:start}
+  body.phone #pause .card>:is(#pauseEyebrow,h1,button){grid-column:1}
+  body.phone #pause .card>:is(#pauseJobs,#qmOrders){grid-column:2;grid-row:1/span 3}
+  body.phone #pause .card>#pauseCrew{grid-column:2;grid-row:4/span 4;max-height:calc(var(--appH) - var(--st) - var(--sb) - 200px)}
+  body.phone #pause .card>#pauseJobs[hidden]~#qmOrders[hidden]~#pauseCrew{grid-row:1/span 7;max-height:calc(var(--appH) - var(--st) - var(--sb) - 40px)}
+  body.phone #pause h1{font-size:44px!important}
+  body.phone #over .card{max-width:820px;grid-template-columns:minmax(0,1fr) 6px minmax(0,.6fr) minmax(0,.4fr);grid-template-rows:auto auto auto 1fr auto auto;gap:8px}
+  body.phone #over .card>*{grid-column:1}
+  body.phone #over .card>:is(#overRewards,#overLoot){grid-column:3/5;grid-row:1/span 4;margin:0;align-content:center}
+  body.phone #over .card>#overWait{grid-column:3/5;grid-row:5}
+  body.phone #over .card>#againBtn{grid-column:3;grid-row:6}
+  body.phone #over .card>#menuBtn{grid-column:3/5;grid-row:6}
+  body.phone #over .card>#againBtn:not([hidden])+#menuBtn{grid-column:4;min-height:54px}
+  body.phone #over .card>.stats{grid-row:4/span 3;align-content:start}
+  body.phone #overTitle{font-size:44px!important}
+  body.phone #over .stats dd{font-size:24px}
+  body.phone #saveOv .card{max-width:760px}
+  body.phone #saveText{min-height:76px;height:76px}
+}
+
+/* the armory: bigger words, the price stays put */
+body.phone #armory{padding:calc(var(--st) + 8px) max(10px,var(--sr)) calc(var(--sb) + 8px) max(10px,var(--sl))}
+body.phone #armory .arow i{font-size:12px;line-height:14px}
+body.phone #armory .arow b small{font-size:12px}
+body.phone #armory .arow button{font-size:15px;letter-spacing:0;height:auto;min-height:44px}
+body.phone #armEyebrow{letter-spacing:.04em}
+body.phone #armClose{min-height:46px}
+@media (max-width:540px) and (min-height:651px){
+  body.phone #armory .card{gap:6px}
+  body.phone #armory .arow{grid-template-columns:minmax(0,1fr) 92px;min-height:56px}
+  body.phone #armory .arow b{font-size:18px}
+  body.phone #armory .arow button{min-height:50px}
+}
+@media (min-width:541px){
+  body.phone #armRows{gap:4px 12px}
+  body.phone #armory .arow{grid-template-columns:minmax(0,1fr) 70px;align-items:center}
+  body.phone #armory .arow b{font-size:16px;line-height:17px}
+}
+@media (min-width:541px) and (min-height:370px){body.phone #armory .arow{min-height:56px}}
+@media (min-width:541px) and (max-height:340px){body.phone #armory{padding-top:calc(var(--st) + 4px);padding-bottom:calc(var(--sb) + 4px)}body.phone #armory .card{gap:4px}body.phone #armRows{row-gap:2px}body.phone #armClose{min-height:44px}}
+
+/* opening cases */
+body.phone .reel .item{padding:3px 4px 7px;gap:1px}
+body.phone #caseOv.batch .reel .item{grid-template-columns:26px minmax(0,1fr);gap:0;padding:3px 2px 5px}
+body.phone #caseOv.batch .reel .item img{width:26px;height:26px}
+body.phone #caseOv.batch .reel .item b{font-size:12px;letter-spacing:0;line-height:1.05;white-space:normal;overflow-wrap:normal;grid-row:1/3;align-self:center}
+body.phone #caseOv.batch .reel .item i{display:none}   /* the stripe under each tile carries its rarity here; the results name it */
+body.phone #caseOv .card>*{grid-column:1/-1}
+body.phone #caseOv .card{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;overflow:visible}
+body.phone #caseEquip:not([hidden]){grid-column:1!important}
+body.phone #caseEquip:not([hidden])~#caseDone{grid-column:2!important;min-height:54px}
+body.phone .caseResultRow button{min-width:76px;height:44px;min-height:44px}
+body.phone #caseOv .card>#caseDone{position:sticky;bottom:0;background:var(--night)}
+@media (max-width:540px){body.phone #caseResults{max-height:none}}
+@media (min-width:541px){
+  body.phone #caseOv.batch:not(.intro) .card{max-width:760px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:6px 18px;grid-template-rows:auto auto minmax(0,1fr) auto}
+  body.phone #caseOv.batch:not(.intro) .card>:is(.reelWrap,#caseRows){grid-column:1}
+  body.phone #caseOv.batch:not(.intro) .card>#caseRows{grid-row:3/span 2}
+  body.phone #caseOv.batch:not(.intro) .card>#caseResult{grid-column:2;grid-row:2/span 2;align-content:start}
+  body.phone #caseOv.batch:not(.intro) .card>:is(#caseSkip,#caseResume,#caseDone){grid-column:2!important;grid-row:4}
+  body.phone #caseResults{max-height:calc(var(--appH) - var(--st) - var(--sb) - 112px);gap:0}
+}
+
+/* the casino's hand history and rules */
+body.phone .tbModal{padding:calc(var(--st) + 10px) max(10px,var(--sr)) calc(var(--sb) + 10px) max(10px,var(--sl));background:rgba(5,4,3,.9)}
+body.phone .tbModalIn{max-height:100%;box-sizing:border-box}
+body.phone .tbModalHead button{min-width:72px}
