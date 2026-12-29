@@ -8,11 +8,11 @@
 
 **Big U’s standing instruction, 26 December 2026.** Update this shared bible before every stop, including approval pauses, blockers and handoffs. Read it before planning, reviewing, editing or testing PALISADE. Include the path `C:/Users/lopok/Documents/Palisade/godot-understrip-integration/PROJECT_BIBLE.md` and both requirements in every handoff. Follow the [handoff format](#handoff) below even when changes live in a separate worktree. If nothing changed, add a brief status note to the current entry.
 
-**Astra status.** Big U authorized publication and merging for phone playtesting. [PALISADE v0.12.8](https://lopoke89-ops.github.io/palisade/) is live with Option B combat and building. Desktop cross-play includes the five finishers, Riverbend, Quarry, Frostpeak and City in merge `cb509f9`. The model library is on main at `e4150ce`. Awaiting Big U’s phone feedback before the upper HUD pass.
+**Astra status.** Big U authorized publication and merging for phone playtesting. [PALISADE v0.12.8](https://lopoke89-ops.github.io/palisade/) is live with Option B combat and building. Desktop cross-play includes the five finishers, Riverbend, Quarry, Frostpeak and City in merge `cb509f9`. The model library is on main at `e4150ce`. Big U approved mobile Stage 4 and the HUD transparency slider in `astra-mobile`. [Review captures](../mobile-ui/stage4-review.html). Stages 5 and 6 are approved too. Stages 4 to 6 are pushed as `95ad07f` on `codex/mobile-hud-concepts`, not merged. The live game still has Stage 3. Stage 7 is on hold. Claude has mobile and desktop Test 6. [Stage 6 review](../mobile-ui/stage6-review.html).
 
-**Performance slot (one heavy render or benchmark at a time).** FREE. Astra completed City Black Out and the control renders at 06:04 Central on 27 December 2026.
+**Performance slot (one heavy render or benchmark at a time).** FREE. Claude finished the Test 6 build at 21:30 Central on 27 December 2026. Before that, Astra completed City Black Out and the control renders at 06:04 Central on 27 December 2026.
 
-**Default to Godot.** Read [AGENTS.md](AGENTS.md) and the owner's current request. The desktop baseline is `codex/graphics-overhaul` at `fb7977f` (26 December). This edition was first compiled at `c00c2d6`. Both `d54bea8` and `fb7977f` were pushed to GitHub on 26 December. The local tracking ref for `origin/main` was `dd03251`. They share a recent instruction, but their game trees differ widely. Main serves the browser game. Keep browser inputs, generated website, worker and root audio untouched unless asked for web work. Get the owner's approval before merging or pushing to main.
+**Default to Godot.** Read [AGENTS.md](AGENTS.md) and the owner's current request. The desktop baseline is `codex/graphics-overhaul` at `4f06336` (27 December, pushed), and web `main` is `5eb7b61` (v0.12.8). Earlier baselines follow. This edition was first compiled at `c00c2d6`. Both `d54bea8` and `fb7977f` were pushed to GitHub on 26 December. The local tracking ref for `origin/main` was `dd03251`. They share a recent instruction, but their game trees differ widely. Main serves the browser game. Keep browser inputs, generated website, worker and root audio untouched unless asked for web work. Get the owner's approval before merging or pushing to main.
 
 1. Locate the checkout containing this book and [godot/project.godot](godot/project.godot). Run the checks below. Use a task branch from the designated desktop base for development. Preserve pending changes, including unfamiliar imports and UID files. Never assume a sibling folder or the newest EXE is current.
 2. State the player-visible outcome, affected modes, what must stay identical and the smallest test that could disprove the change. Read the live code and its tests before following a dated plan.
@@ -107,6 +107,21 @@ This register distinguishes an owner's choice from an agent's proposal. Follow t
 | Dungeon run | Open from the start. Two ordinary levels before each regional boss, then the finale. Neon Shrines, Lucky Juice, faster mode-specific roll, second weapon slot, mods, LUCKY BREAK and a 30-item case. | [Understrip D1–D17](dev/plans/understrip-work-order.md) and [M0 packet](dev/plans/understrip/README.md). Depth rewards and boss health changed later. |
 | Art | Version 4 sets the target. The playable board determines scale, positions and information. Original editable assets, one reviewable step at a time. | [Owner selections](dev/plans/astra-yard/START-HERE.md). Earlier concepts explain ingredients. A renderer switch remains a separate decision. |
 | Active client | Godot is the default for features, fixes, visuals and audio. | [December instruction](AGENTS.md). Check for newer instructions on the assigned branch. |
+
+### Work to do on the desktop build (from Big U's Test 6 playtest)
+
+Big U confirmed these on 27 December 2026. None is started. Big U says when to start and in what order. Screenshots: [test6-feedback](../bench/test6-feedback/) (local only). Causes have not been looked up in the code.
+
+- [ ] **Delgado's hat clips.** His head pokes through the cap above the brim (`delgado-hat.png`).
+- [ ] **Understrip tunnel ceilings lack proper textures.** In the F6 views the ceiling is flat, plain panels beside detailed walls (`tunnel-ceiling.png`).
+- [ ] **The menus don't match each other.**
+  - Tables still looks like the old style: small black box, gold top line, tabs on a second row, its own BACK button.
+  - Skills and Settings use a narrower frame than Play, Multiplayer, Locker and Index, so the logo and tabs jump sideways.
+  - The left panel is a different width on each of those four pages, so the title and character move, and the character's height on screen changes.
+  - Locker case cards differ: the Supply Case price wraps onto four lines, descriptions cut off, and OPEN 5 is bright with 0 cases.
+  - Flat pixel art (locker items, profile picture) sits beside the 3D character.
+
+Claude also noticed these. Big U has not confirmed them, so ask before fixing: a strip of skin between the player's headband and the black top, and a stiff headband tail; the gun and arms sinking into the body in the menus; jagged or striped shading on clothes; lists cut off at the bottom of the menus; the Play page saying v0.12.5; Frostpeak's top-right text being hard to read on snow.
 
 ### Open questions for future work
 
@@ -429,6 +444,95 @@ No game changes or new tests. Checked local branch tips and tracking refs. The a
 - Desktop source in astra-maps is `b53151a`. In godot-understrip-integration, codex/graphics-overhaul merge `cb509f9` combines it with `2f5de61`. Sim, client, net, warm3d, finishers, ground patch, River, Quarry, winter and City passed. Initially ran finishers without importing and net without PeerJS. Imported the art and reran both successfully with the required local services. Prior intermittent warm3d finding remains noted. Existing sandbox certificate and client exit warnings persist. Logs in bench/astra/release-128. No desktop binary distributed or live multiplayer tested. Preserved unrelated local Godot metadata.
 - Big U playtests on mobile next. Check Safari and Home Screen behavior, two-thumb aim and building, the smallest layouts and overlays. Stage 4 top HUD, tips over the character, FOLLOW and other later stages remain open. Claude can build desktop from the integrated branch. Read `C:/Users/lopok/Documents/Palisade/godot-understrip-integration/PROJECT_BIBLE.md` before planning, reviewing, editing or testing and then read AGENTS.md. Update this bible before every stop and include the path and both requirements in every handoff.
 
+#### 27 December 2026 · 21:12 Central · Astra worklog review
+
+- Status review only. No game changes, builds, tests or publication. Verified GitHub Pages built web main `5eb7b61`, desktop head `4f06336` includes `cb509f9`, and model library main is `e4150ce`. Test 5 predates the desktop art merge. A fresh Windows export and playtest remain open.
+- Big U’s v0.12.8 phone feedback is pending. Mobile Stages 4–7 remain, starting with the upper HUD. The PvP Yard is the next required Godot art review. Casino art is optional by request. Claude can cover desktop export, cross-device checks and performance. The round warning radius needs Big U’s decision. No next work started.
+- Read `C:/Users/lopok/Documents/Palisade/godot-understrip-integration/PROJECT_BIBLE.md` before planning, reviewing, editing or testing, then read AGENTS.md. Update the shared bible before every stop and include the path and both requirements in every handoff.
+
+#### 27 December 2026 · 21:20 Central · Claude: pictures for Big U and bible catch-up
+
+- **Pictures.** At about 11:41 Claude sent Big U five picture sheets in chat, because the review page links did not open: City before and after (Main Command powered and dark, raid, hospital) and the phone controls sideways and upright. They were made from Astra's saved screenshots, before her final small-screen spacing change.
+- **Closed.** Claude's question about committing and pushing Astra's branches is settled: she committed, pushed and merged at 11:46 to 11:50 on Big U's request. This replaces the "Next decision" and the "before the mobile code is committed" items in Claude's earlier entry.
+- **Checked now.** `codex/graphics-overhaul` and web `main` match GitHub at `4f06336` and `5eb7b61`. `astra-maps` has nine untracked `.uid` files and this checkout has Godot `.import` line-ending changes; neither is lost work. Claude has not tested the merged desktop branch or the live v0.12.8.
+- **Bible.** Added the missing commits to the ledger and updated the baseline in Start here. No game changes, builds or tests.
+- **Next decision.** Big U: play v0.12.8 on the phone and say what feels wrong. Test 5 lacks Frostpeak, City and the other new art, so the desktop needs a new test build. This bible edit is uncommitted. Read `C:/Users/lopok/Documents/Palisade/godot-understrip-integration/PROJECT_BIBLE.md` before planning, reviewing, editing or testing, update it before every stop and include this path and both requirements in every handoff.
+
+#### 27 December 2026 · Astra reviewed Claude’s 21:20 handoff
+
+Confirmed the release and phone test registration are closed. Claude’s pictures predate the final small-screen spacing fix. No game changes, builds or new tests. Big U’s phone feedback and a new integrated Windows test build remain next. Read `C:/Users/lopok/Documents/Palisade/godot-understrip-integration/PROJECT_BIBLE.md` before planning, reviewing, editing or testing, then read AGENTS.md. Update the shared bible before every stop and include this path and both requirements in each handoff.
+
+#### 27 December 2026 · 21:30 Central · Claude: desktop Test 6 built
+
+- **Request.** Big U gave Astra mobile Stage 4 and Claude the new desktop build. Astra works in `astra-mobile`; Claude did not touch it.
+- **Build.** `C:/Users/lopok/Documents/Palisade/Palisade Graphics Overhaul Test 6/Palisade.exe`, exported from a clean copy of pushed `4f06336`, on this PC only. It has cross-play plus the kill effect models, Riverbend, Ashfall Quarry, Frostpeak and City Black Out. SHA-256 starts `f60b462f6f745e94`. No game code changed, nothing committed, pushed or published.
+- **Verified on that copy.** 26 Godot suites pass: sim, client, saves, sfx, music, kit, warm3d, finishers, ground patch, River, Quarry, winter, City, menu cleanup, eight Understrip suites, and net, peer, social and casino relay against local servers. `saves_test` needs a browser save code as its argument (`bench/rel0125/browser_code.txt`); without one it fails. `warm3d_test` passed this time; its known flake is not fixed. The EXE starts and closes without errors, and all five surface maps draw from its own packed files.
+- **Not tested.** A full match in the EXE by hand, speed, or a live room with web v0.12.8. The desktop online code is unchanged since Test 5, which did play with the web game.
+- **Seen, not changed.** On Frostpeak the top-right HUD text (timer, CORE, SALVAGE, START RAID) is hard to read against the snow.
+- **Next decision.** Big U: play Test 6, mainly Frostpeak and City, and say what to fix. Astra stops for approval after mobile Stage 4. This bible edit is uncommitted. Read `C:/Users/lopok/Documents/Palisade/godot-understrip-integration/PROJECT_BIBLE.md` before planning, reviewing, editing or testing, update it before every stop and include this path and both requirements in every handoff.
+
+#### 27 December 2026 · Astra mobile Stage 4 approval check
+
+- Big U assigned the browser phone HUD to Astra and desktop to Claude. Work is local in `astra-mobile` on `codex/mobile-hud-concepts` at `5eb7b61`. No commit, push, merge, deployment, desktop edit or Stage 5 work. Claude's Test 6 notes stand.
+- Phase, core, salvage, Start and Delgado now share a left card. The middle holds compact tips, warnings and boss health. Chat, pause, City map and feed stay right. The phone Screen settings slider previews and saves 0–50% HUD transparency in 5% steps, default 0%. It affects the HUD, controls, sticks, map and boss bars. Menus, nameplates and world rendering stay legible. The option doesn't change control hit areas.
+- Local NOMIN build `mobile-ui/stage4` hash `9a1f05d0c6`. [Review](../mobile-ui/stage4-review.html) and `mobile-ui/hud` contain captures and logs. Chrome phone_hud, phone_build and phone_combat passed at 852×393, 932×430, 667×375, 393×852 and 375×667 with simulated insets. Verified a 30% touch adjustment, reload, Delgado orders, tip dismissal, boss warnings, nonblocking banners and City placement. Local host and guest exchanged chat in a raid. All comparison images present. git diff --check clean.
+- Browser checks passed for hud_layout, blackout_hud, toast_queue, tips_toggle, touch_lock, nameplates, armory_layout and ingame_settings. Only phone placement assertions in hud_layout, nameplates and blackout_hud changed for the approved layout. Added phone_hud to the suite. Stock controller.js missed 70 ms locker triggers on Stage 4 and reproduced on the Stage 3 build. An external diagnostic copy with each press and release sampled for at least two frames passed all the same assertions. See `mobile-ui/hud/{guards,baseline,frames}/controller.log`. No controller code or controller test changed.
+- Big U decides approval before Stage 5 or publication. Physical phone, Home Screen, Xbox and public multiplayer playtests remain open. Claude can continue desktop independently. Read `C:/Users/lopok/Documents/Palisade/godot-understrip-integration/PROJECT_BIBLE.md` before planning, reviewing, editing or testing, then read AGENTS.md. Update the shared bible before every stop and include this path and both requirements in every handoff.
+
+#### 27 December 2026 · Mobile Stage 4 approved
+
+Big U approved the upper HUD and transparency slider. Astra confirmed the mobile branch and Stage 5 scope against the brief. Documentation only, no new game changes or tests. Stage 4 stays local and uncommitted. Big U decides when to start Stage 5 covering THE UNDERSTRIP, casino, Base Battle and Free-for-all, and when to publish. Device checks and the controller timing issue above remain open. Claude continues desktop independently.
+
+Read `C:/Users/lopok/Documents/Palisade/godot-understrip-integration/PROJECT_BIBLE.md` before planning, reviewing, editing or testing, then read AGENTS.md. Update the shared bible before every stop and include this path and both requirements in every handoff.
+
+#### 27 December 2026 · Claude: Big U's Test 6 feedback recorded
+
+- Big U played Test 6 and sent nine screenshots. The confirmed faults are in "Work to do on the desktop build" above: Delgado's hat, the tunnel ceilings and the mismatched menus.
+- Big U: "don't do anything just add it to the work we have to do." No game changes, builds or tests. This bible edit is uncommitted.
+- **Next decision.** Big U says when to start and what comes first. Read `C:/Users/lopok/Documents/Palisade/godot-understrip-integration/PROJECT_BIBLE.md` before planning, reviewing, editing or testing, update it before every stop and include this path and both requirements in every handoff.
+
+#### 27 December 2026 · Astra mobile Stage 5 usage stop
+
+Big U requested a stop. Local uncommitted work in `astra-mobile` on `codex/mobile-hud-concepts` includes approved Stage 4 and pending Stage 5. Added independent Understrip item taps, weapon and loot cues, lift summary, casino interaction and table layout, Base Battle team and stake displays, compact FFA standings and respawn controls. No release or desktop changes.
+
+Chrome phone_modes passed on five sizes on local build 038bf67a37. Phone HUD, combat, building, Understrip run, network and M4, casino games, table and map checks, chat, settings on rerun and HUD guards passed during the pass. Casino tests used Node 24 and simulated accounts before the final seated room label trim. See `mobile-ui/modes` and [comparison](../mobile-ui/stage5-review.html). Stock controller test still failed (Stage 4 timing issue). Automatic review declined the extra two-client PvP check after the stop request, so separate Base Battle and FFA peer verification is outstanding. Physical phone, Xbox, live play and final seated label review remain open. Big U decides when to resume or approve. Claude owns desktop. No Stage 6.
+
+Read `C:/Users/lopok/Documents/Palisade/godot-understrip-integration/PROJECT_BIBLE.md` before planning, reviewing, editing or testing, then read AGENTS.md. Update this bible before every stop and include this path and both requirements in every handoff.
+
+#### 27 December 2026 · Mobile Stage 5 approved, Claude takes over mobile
+
+- Big U approved Stage 5 after Astra stopped, so Stages 1 to 5 are approved. Big U assigned Stages 6 (menus and secondary screens) and 7 (control customization) to Claude, with an approval stop between them. This is authorized browser work.
+- Work stays in `astra-mobile` on `codex/mobile-hud-concepts`, base `5eb7b61`. Stages 4 and 5 are uncommitted there. A copy of the approved state is in `mobile-ui/backup-stage5-approved` (patch, source and tests). Stage 6 in progress. No commit, push, merge or deployment without Big U.
+
+#### 27 December 2026 · Mobile Stage 6 approved, Stage 7 on hold
+
+**Every agent must read this bible, `C:/Users/lopok/Documents/Palisade/godot-understrip-integration/PROJECT_BIBLE.md`, before planning, reviewing, editing or testing PALISADE, and include this path and requirement in every handoff.**
+
+- **Decision.** Big U approved Stage 6 and said not to start Stage 7 yet. Wait for their go. The approval does not cover a commit, push or release.
+- **State.** Claude finished Stage 6 (menus and secondary screens on phones). Local and uncommitted in `astra-mobile`, `codex/mobile-hud-concepts`, base `5eb7b61`, on top of the approved Stages 4 and 5. Build `mobile-ui/stage6`, hash `f3a600bf52`. Safety copy in `mobile-ui/backup-stage6`. No commit, push, merge or deployment.
+- **Changed.** Main menu, multiplayer, lobby, setup, classes, locker, skills, tables, index, settings, account, saves, friends, pause, armory, results and case opening. Buttons at least 44 px, text at least 12 px, everything inside the safe area, one tab bar upright and one top row sideways. PLAY and all four choices fit one screen. Pause and results are solid instead of showing the HUD through them.
+- **How it works.** `body.phone` marks a touch phone on any screen, `body.phoneCombat` still means in a match. All new rules are at the end of `dev/src/style.css` under "Mobile Stage 6" and start with `body.phone`. No change to prices, rewards, progression, accounts, saves or the multiplayer protocol.
+- **Stage 5 bug found and fixed.** Stage 5 had dropped the `bossHud` line in `11-hud-chat.js`, so message banners covered the boss health bars on phones. The line is back and `toast_queue` passes again.
+- **Passed (Chrome, simulated phones).** New `phone_menus` test: 35 screens at 852×393, 932×430, 667×375, 393×852 and 375×667, plus tapping through menus, buying, equipping, turning the phone and typing with the keyboard space taken. phone_combat, phone_build, phone_hud, phone_modes, the menu, HUD and locker tests, tables, casino, Understrip, room and rejoin tests. The two-player Base Battle and Free-for-all check left from Stage 5, and the shortened casino seated label. Some of these ran on Stage 6 builds a few small CSS edits before the final one.
+- **Unchanged elsewhere.** Element positions, sizes and colours on 16 screens match the Stage 5 build on desktop, laptop, narrow window, tablet, Xbox user agent and a phone with a controller (`mobile-ui/stage6-same.cjs`).
+- **Known test trouble.** `ingame_settings` fails about as often on the Stage 3 build: it waits for more than 0.8 s, then rounds to 0.80. `controller` fails when the PC is busy and passes alone. `armory_layout` now waits for the resized height before measuring. The full suite has not been run on Stage 6.
+- **Not tested.** Real iPhone Safari, the Home Screen app, a real on-screen keyboard and a real Xbox.
+- **Next.** Stage 6 pictures are on the [before and after page](../mobile-ui/stage6-review.html). When Big U says go, Claude starts Stage 7: button size, control transparency (extending the Stage 4 slider), left-handed layout, live previews, saved preferences and restore defaults. The seven-stage audit and release preparation follow. Desktop to-do list unchanged and not started.
+
+#### 27 December 2026 · Whole-project breakdown for Big U
+
+- Big U asked for a full breakdown of everything planned, beyond this bible. Read-only: Claude gathered it from the work orders in `dev/plans`, STATUS, the September blueprint, the conversion blueprint, hosting and performance notes, agent notes and the branches, and gave it in chat. No game change, no commit.
+- Items found elsewhere that this bible's to-do list does not carry: two new game modes (requested in September, only the first named, Nightmare; never started), reward retry and rejoin safety, the Living World character and weapon audit, five Understrip lobby backgrounds as 3D art, Steam or Epic release work, the C++ speed plan (on hold), Xbox (shelved). Each needs Big U's go.
+- Big U decides the order. Mobile Stage 7 stays on hold.
+
+#### 28 December 2026 · Claude: mobile Stages 4 to 6 committed and pushed
+
+- On Big U's go, the approved Stages 4 to 6 are commit `95ad07f` on `codex/mobile-hud-concepts`, pushed to GitHub. This replaces "local and uncommitted" in the mobile entries above. Web `main` is still `5eb7b61`, so the live game is still v0.12.8 with Stages 1 to 3.
+- Source and tests only. The generated site files on that branch are still v0.12.8 and need a build at release. Before the commit, a fresh build matched the approved Stage 6 build exactly (`f3a600bf52`). No new browser tests were run.
+- Local git still has that branch tracking `origin/main`. Name the target when pushing: `git push origin HEAD:refs/heads/codex/mobile-hud-concepts`.
+- Open: Stage 7 (on hold until Big U says go), the full browser suite, the seven-stage audit, real iPhone, Home Screen and Xbox checks, then release. The desktop to-do list is not started. Big U then approved committing this bible, with all the 27 and 28 December entries, and pushing it to `codex/graphics-overhaul`. Notes above that call a bible edit uncommitted are out of date.
+- Big U decides what comes next. Read `C:/Users/lopok/Documents/Palisade/godot-understrip-integration/PROJECT_BIBLE.md` before planning, reviewing, editing or testing, update it before every stop and include this path and both requirements in every handoff.
+
 ## Source library
 
 The following index includes every tracked Markdown file in dev/plans at the desktop baseline. Read each document in its original date and scope. A proposal in this list may already be complete.
@@ -487,7 +591,7 @@ The following index includes every tracked Markdown file in dev/plans at the des
 
 ## Commit ledger
 
-407 distinct commits across the three local stores, deduplicated by full Git ID: 405 at first compilation, plus the two desktop commits of 26 December. The other stores were not rescanned for that update. Each row preserves the original subject. Merge, build, rollback and documentation entries are intentional. Use the short ID with git show in the appropriate store. Equal timestamps are ordered by ID. The codes describe ancestry at compilation, not release status.
+423 distinct commits across the three local stores, deduplicated by full Git ID: 405 at first compilation, three desktop commits of 26 December, the 14 commits of 27 December and one of 28 December. The model library's `7500957` and `e4150ce` repeat `745b578` and `7b307dc` on its main. The stores were not fully rescanned for these updates. Each row preserves the original subject. Merge, build, rollback and documentation entries are intentional. Use the short ID with git show in the appropriate store. Equal timestamps are ordered by ID. The codes describe ancestry at compilation, not release status.
 
 - **DM** belongs to both the desktop and main histories. **D** belongs to desktop only and **M** to main only, comparing the two pinned tips.
 - **S** is other history in the desktop store. **R** is additional history found only in the older repo store after deduplication. **A** is the separate model library.
@@ -1083,3 +1187,29 @@ The following index includes every tracked Markdown file in dev/plans at the des
 |---|---|---|
 | D | `d54bea8635` | Godot 3D: kill effects and tracers in first and third person; armed raiders after a shield breaks |
 | D | `fb7977f87f` | Godot: boss warnings in first and third person, no F6 stall, no crash from Area 67's hum |
+| D | `4fbd3ab326` | Docs: the project bible, the note telling agents to read it, and Astra's next assignment |
+
+### 2026-12-27
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| A | `745b578947` | Astra: five 3D kill effects and the 44-piece environment library |
+| D | `b5c230e954` | Godot 3D: Riverbend and Ashfall Quarry in the new look, and five modelled kill effects |
+| D | `79b04d3450` | Docs: the bible records the performance work, Astra's phases and Quarry's approval |
+| D | `fcbb6699bc` | Godot 3D: no first-use hitch online or in a flood, a map benchmark, and asset kits |
+| M | `1c05ea3034` | v0.12.6: real sounds, hits you can feel, raiders that move like people |
+| M | `8e3e0de86f` | v0.12.7: web and desktop players in one room, both ways |
+| D | `2f5de616a8` | Cross-play with the browser, both ways, in every mode |
+| M | `5eb7b61130` | v0.12.8: fixed phone combat controls and folding build strip |
+| A | `7b307dc2b6` | Expand environment library to 56 pieces with expedition and city sets |
+| D | `b53151a6df` | Godot 3D: Frostpeak, winter campaign and City Black Out environment kits |
+| A | `7500957913` | Astra: five 3D kill effects and the 44-piece environment library |
+| A | `e4150ce9bc` | Expand environment library to 56 pieces with expedition and city sets |
+| D | `cb509f9dc5` | Merge Astra's 3D finishers, improved raid maps and City into desktop cross-play |
+| D | `4f06336c4f` | Record mobile playtest release and desktop integration checks |
+
+### 2026-12-28
+
+| Line | Commit | Recorded update |
+|---|---|---|
+| S | `95ad07f27e` | Phone UI Stages 4-6: top HUD, mode screens and menus |
